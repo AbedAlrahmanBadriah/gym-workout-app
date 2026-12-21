@@ -2126,6 +2126,177 @@ img {
   }
 }
 
+
+/* ==========================================================================
+   Modern pass — lime accent, week progress, gym/home toggle, motion
+   ========================================================================== */
+:root {
+  --bg-base: #0B0B0D;
+  --bg-header: #0E0E10;
+  --bg-surface: #161618;
+  --bg-surface-hover: #1D1D20;
+  --bg-inset: #101012;
+  --border: #26262A;
+  --border-strong: #38383E;
+  --accent-chalk: #C8F169;
+  --accent-chalk-hover: #D6F58A;
+  --accent-chalk-soft: rgba(200, 241, 105, 0.12);
+  --accent-chalk-border: rgba(200, 241, 105, 0.4);
+  --accent-chalk-text: #141311;
+  --radius-md: 18px;
+  --radius-lg: 22px;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.rise { animation: riseIn 0.55s var(--ease) both; }
+.week-progress.rise { animation-delay: 0.08s; }
+.mode-toggle.rise { animation-delay: 0.16s; }
+.search-bar { animation: riseIn 0.55s var(--ease) 0.22s both; }
+.muscle-picker-wrap { animation: riseIn 0.55s var(--ease) 0.28s both; }
+
+.page-title {
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+/* Week progress card */
+.week-progress {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.week-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.week-progress-label { font-size: 0.85rem; color: var(--text-secondary); }
+.week-progress-value { font-size: 1.35rem; font-weight: 800; color: var(--accent-chalk); }
+.week-progress-denom { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; }
+.week-progress-track {
+  height: 8px;
+  background-color: #232326;
+  border-radius: var(--radius-pill);
+  margin-top: 10px;
+  overflow: hidden;
+}
+.week-progress-fill {
+  height: 100%;
+  width: 0;
+  background-color: var(--accent-chalk);
+  border-radius: var(--radius-pill);
+  transition: width 0.7s var(--ease);
+}
+.week-progress-days {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.week-day-chip {
+  flex: 1;
+  padding: 7px 0;
+  border-radius: 10px;
+  background-color: #232326;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  transition: transform var(--duration-fast) var(--ease-spring),
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+.week-day-chip:active { transform: scale(0.94); }
+.week-day-chip.is-active {
+  background-color: var(--accent-chalk);
+  color: var(--accent-chalk-text);
+  font-weight: 700;
+}
+.week-day-chip.is-today { box-shadow: inset 0 0 0 1.5px var(--accent-chalk-border); }
+.week-day-chip.is-active.is-today { box-shadow: inset 0 0 0 2px var(--text-primary); }
+
+/* Gym / Home toggle */
+.mode-toggle {
+  position: relative;
+  display: flex;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.mode-toggle-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  inset-inline-start: 4px;
+  width: calc(50% - 4px);
+  background-color: var(--text-primary);
+  border-radius: var(--radius-pill);
+  transition: transform 0.4s var(--ease-spring);
+}
+.mode-toggle-thumb.is-home { transform: translateX(-100%); }
+.mode-toggle-btn {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  padding: 10px 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: color var(--duration-base) var(--ease);
+}
+.mode-toggle-btn.is-active { color: #141311; font-weight: 700; }
+
+/* Chips + cards motion */
+.muscle-chip {
+  transition: background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease-spring);
+}
+.muscle-chip:active { transform: scale(0.94); }
+.muscle-chip.is-active { font-weight: 700; }
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.card-enter { animation: cardIn 0.5s var(--ease) both; }
+
+.exercise-card {
+  border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    transform var(--duration-base) var(--ease);
+}
+.exercise-card:hover { transform: translateY(-3px); }
+.exercise-card:active { transform: scale(0.985); }
+.gif-stage { border-radius: 14px; }
+.gif-stage img { animation: riseIn 0.4s var(--ease) both; }
+
+.quick-add-btn {
+  transition: transform var(--duration-fast) var(--ease-spring),
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+.quick-add-btn:active { transform: scale(0.88); }
+
+.btn { transition: transform var(--duration-fast) var(--ease-spring), background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease); }
+.btn:active { transform: scale(0.96); }
+
+.bottom-nav-item, .nav-tab {
+  transition: color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease-spring);
+}
+.bottom-nav-item:active, .nav-tab:active { transform: scale(0.94); }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

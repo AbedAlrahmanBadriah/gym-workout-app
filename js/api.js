@@ -535,7 +535,28 @@
       fetchOptions.signal = signal;
     }
 
-    return fetch(url, fetchOptions).then(
+    var attempt = 0;
+    function doFetch() {
+      return fetch(url, fetchOptions).then(function (response) {
+        if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+          attempt += 1;
+          return new Promise(function (resolve) {
+            setTimeout(resolve, attempt * 1200);
+          }).then(doFetch);
+        }
+        return response;
+      }, function (networkErr) {
+        if (!isAbortError(networkErr) && attempt < 2) {
+          attempt += 1;
+          return new Promise(function (resolve) {
+            setTimeout(resolve, attempt * 1200);
+          }).then(doFetch);
+        }
+        throw networkErr;
+      });
+    }
+
+    return doFetch().then(
       function (response) {
         var contentType = response.headers && typeof response.headers.get === 'function'
           ? response.headers.get('content-type') || ''

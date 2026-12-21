@@ -27,6 +27,8 @@
     groups: [],
     selectedGroupId: 'chest',
     mode: 'gym',
+    categoryCounts: {},
+    sheet: { open: false, groupId: null, equipment: '', offset: 0, total: 0, hasMore: false, loading: false },
     isSearchMode: false,
     searchQuery: '',
     exercises: [],
@@ -464,21 +466,6 @@
     if (state.mode === mode) return;
     state.mode = mode;
     var isHome = mode === 'home';
-    if (dom.statTodayCard) {
-      dom.statTodayCard.addEventListener('click', function () {
-        state.selectedDayId = state.todayDayId;
-        state.plannerMode = 'day';
-        setView('planner');
-        renderPlanner();
-      });
-    }
-    if (dom.statActiveCard) {
-      dom.statActiveCard.addEventListener('click', function () {
-        state.plannerMode = 'week';
-        setView('planner');
-        renderPlanner();
-      });
-    }
     if (dom.modeGymBtn) {
       dom.modeGymBtn.classList.toggle('is-active', !isHome);
       dom.modeGymBtn.setAttribute('aria-selected', isHome ? 'false' : 'true');
@@ -499,28 +486,299 @@
     if (dom.searchInput) dom.searchInput.value = '';
     if (dom.searchClearBtn) dom.searchClearBtn.hidden = true;
     state.searchQuery = '';
-    loadGroup(state.selectedGroupId);
+    state.isSearchMode = false;
+    closeCategorySheet();
+    renderExploreVisibility();
+    loadCategoryCounts();
   }
 
-  function renderMusclePicker() {
-    clearNode(dom.musclePicker);
+  var EQUIPMENT_FILTERS = [
+    { id: '', labelAr: 'الكل' },
+    { id: 'barbell', labelAr: 'بار حديد' },
+    { id: 'dumbbell', labelAr: 'دمبل' },
+    { id: 'cable', labelAr: 'كيبل' },
+    { id: 'machine', labelAr: 'جهاز' },
+    { id: 'bodyweight', labelAr: 'وزن الجسم' }
+  ];
+  var sheetFetchController = null;
+
+  function renderCategoryGrid() {
+    if (!dom.categoryGrid) return;
+    clearNode(dom.categoryGrid);
+    var totalAll = 0;
+    var hasCounts = false;
     for (var i = 0; i < state.groups.length; i += 1) {
       var group = state.groups[i];
-      var isActive = !state.isSearchMode && state.selectedGroupId === group.id;
-      var chip = el('button', {
+      var count = state.categoryCounts[group.id];
+      if (typeof count === 'number') { totalAll += count; hasCounts = true; }
+      var targetLabel = group.targets && group.targets.length
+        ? formatEnglishTerm(group.targets[0])
+        : '';
+      var card = el('button', {
         type: 'button',
-        className: isActive ? 'muscle-chip is-active' : 'muscle-chip',
+        className: 'category-card card-enter' + (i === 0 ? ' is-inverted' : ''),
+        dataset: { groupId: group.id },
+        'aria-label': group.labelAr + (typeof count === 'number' ? ' — ' + formatExerciseCountAr(count) : ''),
+        onClick: (function (gid) {
+          return function () { openCategorySheet(gid); };
+        })(group.id)
+      }, [
+        el('span', { className: 'category-card-top' }, [
+          el('span', {
+            className: 'category-count tabular-nums',
+            text: typeof count === 'number' ? String(count) : '–'
+          }),
+          el('span', { className: 'category-arrow', 'aria-hidden': 'true', text: '›' })
+        ]),
+        el('span', { className: 'category-card-text' }, [
+          el('span', { className: 'category-name', text: group.labelAr }),
+          el('span', {
+            className: 'category-sub ltr-text',
+            text: group.labelEn + (targetLabel ? ' · ' + targetLabel : '')
+          })
+        ])
+      ]);
+      card.style.animationDelay = Math.min(i, 5) * 60 + 'ms';
+      dom.categoryGrid.appendChild(card);
+    }
+    if (dom.categoryTotal) {
+      dom.categoryTotal.textContent = hasCounts ? formatExerciseCountAr(totalAll) : '';
+    }
+  }
+
+  function loadCategoryCounts() {
+    renderCategoryGrid();
+    if (!api || typeof api.fetchGroupCounts !== 'function') return;
+    var mode = state.mode;
+    api.fetchGroupCounts(mode).then(function (counts) {
+      if (state.mode !== mode) return;
+      state.categoryCounts = counts || {};
+      renderCategoryGrid();
+    }).catch(function () { /* counts are decorative; keep dashes */ });
+  }
+
+  function renderExploreVisibility() {
+    var searching = state.isSearchMode;
+    if (dom.categoryGrid) dom.categoryGrid.hidden = searching;
+    if (dom.categoryHead) dom.categoryHead.hidden = searching;
+    if (dom.exploreStatus) dom.exploreStatus.hidden = !searching;
+    if (dom.exerciseGrid) dom.exerciseGrid.hidden = !searching && !state.loading && !state.error;
+    if (!searching && dom.exploreState) dom.exploreState.hidden = true;
+  }
+
+  function renderSheetFilters() {
+    if (!dom.sheetFilters) return;
+    clearNode(dom.sheetFilters);
+    dom.sheetFilters.hidden = state.mode === 'home';
+    if (state.mode === 'home') return;
+    for (var i = 0; i < EQUIPMENT_FILTERS.length; i += 1) {
+      var f = EQUIPMENT_FILTERS[i];
+      var isActive = state.sheet.equipment === f.id;
+      dom.sheetFilters.appendChild(el('button', {
+        type: 'button',
+        className: 'sheet-filter-chip' + (isActive ? ' is-active' : ''),
         role: 'tab',
         'aria-selected': isActive ? 'true' : 'false',
-        dataset: { groupId: group.id },
-        text: group.labelAr,
-        onClick: (function (gid) {
+        text: f.labelAr,
+        onClick: (function (fid) {
           return function () {
-            selectMuscleGroup(gid);
+            if (state.sheet.equipment === fid) return;
+            state.sheet.equipment = fid;
+            renderSheetFilters();
+            loadSheetPage(true);
           };
-        })(group.id)
+        })(f.id)
+      }));
+    }
+  }
+
+  function buildSheetRow(exercise, index) {
+    var sched = getScheduledDaysLabel(exercise.id);
+    var stage = el('div', { className: 'sheet-row-stage' });
+    populateGifContainer(stage, exercise.gifUrl, exercise.name, true);
+    var sub = exercise.equipments.length
+      ? translateEquipmentLabel(exercise.equipments[0])
+      : '';
+    if (sched.count > 0) {
+      sub = (sub ? sub + ' · ' : '') + 'في جدولك · ' + sched.text;
+    }
+    var row = el('div', {
+      className: 'sheet-row card-enter',
+      dataset: { exerciseId: exercise.id }
+    }, [
+      el('button', {
+        type: 'button',
+        className: 'sheet-row-main',
+        'aria-label': 'عرض تفاصيل تمرين ' + exercise.name,
+        onClick: function () { openExerciseModal(exercise, false); }
+      }, [
+        stage,
+        el('span', { className: 'sheet-row-text' }, [
+          el('span', { className: 'sheet-row-name', dir: 'ltr', text: exercise.name }),
+          el('span', { className: 'sheet-row-sub', text: sub })
+        ])
+      ]),
+      el('button', {
+        type: 'button',
+        className: 'sheet-add-btn' + (sched.count > 0 ? ' is-scheduled' : ''),
+        dataset: { role: 'sheet-add' },
+        'aria-label': 'إضافة تمرين ' + exercise.name + ' إلى الجدول الأسبوعي',
+        onClick: function (ev) {
+          ev.stopPropagation();
+          openExerciseModal(exercise, true);
+        }
+      }, svgIcon(sched.count > 0 ? 'check' : 'plus', 18))
+    ]);
+    row.style.animationDelay = Math.min(index, 11) * 40 + 'ms';
+    return row;
+  }
+
+  function renderSheetState(message, isError) {
+    if (!dom.sheetState) return;
+    clearNode(dom.sheetState);
+    if (!message) {
+      dom.sheetState.hidden = true;
+      return;
+    }
+    dom.sheetState.hidden = false;
+    dom.sheetState.appendChild(el('p', {
+      className: 'sheet-state-text' + (isError ? ' is-error' : ''),
+      text: message
+    }));
+    if (isError) {
+      dom.sheetState.appendChild(el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        text: 'إعادة المحاولة',
+        onClick: function () { loadSheetPage(state.sheet.offset === 0); }
+      }));
+    }
+  }
+
+  function updateSheetHeader() {
+    var group = getGroupById(state.sheet.groupId);
+    if (!group) return;
+    if (dom.sheetTitle) dom.sheetTitle.textContent = group.labelAr;
+    if (dom.sheetSubtitle) {
+      var modeLabel = state.mode === 'home' ? 'البيت · بدون معدات' : 'النادي';
+      dom.sheetSubtitle.textContent = state.sheet.total > 0
+        ? formatExerciseCountAr(state.sheet.total) + ' · ' + modeLabel
+        : modeLabel;
+    }
+  }
+
+  function loadSheetPage(reset) {
+    if (!api || typeof api.fetchGroupPage !== 'function') {
+      renderSheetState('خدمة بيانات التمارين غير متاحة حالياً.', true);
+      return;
+    }
+    if (sheetFetchController) sheetFetchController.abort();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    sheetFetchController = controller;
+
+    if (reset) {
+      state.sheet.offset = 0;
+      state.sheet.total = 0;
+      state.sheet.hasMore = false;
+      clearNode(dom.sheetList);
+      renderSheetState('جارٍ تحميل التمارين...', false);
+    }
+    state.sheet.loading = true;
+    if (dom.sheetMoreBtn) {
+      dom.sheetMoreBtn.hidden = true;
+      dom.sheetMoreBtn.disabled = true;
+      dom.sheetMoreBtn.textContent = reset ? 'حمّل المزيد' : 'جارٍ التحميل...';
+    }
+    updateSheetHeader();
+
+    api.fetchGroupPage(state.sheet.groupId, {
+      mode: state.mode,
+      equipment: state.sheet.equipment,
+      limit: DEFAULT_LIMIT,
+      offset: state.sheet.offset,
+      signal: controller ? controller.signal : undefined
+    }).then(function (page) {
+      if (controller && controller !== sheetFetchController) return;
+      sheetFetchController = null;
+      state.sheet.loading = false;
+      var items = (page.items || []).map(normalizeExerciseObject).filter(Boolean);
+      state.sheet.total = page.total || 0;
+      state.sheet.hasMore = Boolean(page.hasMore);
+      state.sheet.offset += DEFAULT_LIMIT;
+      renderSheetState(items.length === 0 && reset ? 'لا توجد تمارين مطابقة لهذا الفلتر.' : '', false);
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < items.length; i += 1) {
+        frag.appendChild(buildSheetRow(items[i], i));
+      }
+      dom.sheetList.appendChild(frag);
+      updateSheetHeader();
+      if (dom.sheetMoreBtn) {
+        dom.sheetMoreBtn.disabled = false;
+        dom.sheetMoreBtn.textContent = 'حمّل المزيد';
+        dom.sheetMoreBtn.hidden = !state.sheet.hasMore;
+      }
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') return;
+      if (controller && controller !== sheetFetchController) return;
+      sheetFetchController = null;
+      state.sheet.loading = false;
+      renderSheetState((err && err.userMessage) || 'تعذر تحميل التمارين. حاول مرة أخرى.', true);
+      if (dom.sheetMoreBtn) {
+        dom.sheetMoreBtn.disabled = false;
+        dom.sheetMoreBtn.textContent = 'حمّل المزيد';
+        dom.sheetMoreBtn.hidden = !state.sheet.hasMore;
+      }
+    });
+  }
+
+  function openCategorySheet(groupId) {
+    state.selectedGroupId = groupId;
+    state.sheet.open = true;
+    state.sheet.groupId = groupId;
+    state.sheet.equipment = '';
+    if (!dom.sheetWrap) return;
+    dom.sheetWrap.hidden = false;
+    document.body.classList.add('modal-open');
+    renderSheetFilters();
+    updateSheetHeader();
+    // Next frame so the slide-up transition runs
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        dom.sheetWrap.classList.add('is-open');
       });
-      dom.musclePicker.appendChild(chip);
+    });
+    loadSheetPage(true);
+    if (dom.categorySheet) dom.categorySheet.focus();
+  }
+
+  function closeCategorySheet() {
+    if (!state.sheet.open) return;
+    state.sheet.open = false;
+    if (sheetFetchController) {
+      sheetFetchController.abort();
+      sheetFetchController = null;
+    }
+    if (!dom.sheetWrap) return;
+    dom.sheetWrap.classList.remove('is-open');
+    document.body.classList.remove('modal-open');
+    window.setTimeout(function () {
+      if (!state.sheet.open) dom.sheetWrap.hidden = true;
+    }, 450);
+  }
+
+  function refreshSheetBadges() {
+    if (!state.sheet.open || !dom.sheetList) return;
+    var rows = dom.sheetList.querySelectorAll('.sheet-row');
+    for (var i = 0; i < rows.length; i += 1) {
+      var exId = rows[i].dataset.exerciseId;
+      if (!exId) continue;
+      var sched = getScheduledDaysLabel(exId);
+      var addBtn = rows[i].querySelector('[data-role="sheet-add"]');
+      if (addBtn) {
+        addBtn.classList.toggle('is-scheduled', sched.count > 0);
+        clearNode(addBtn);
+        addBtn.appendChild(svgIcon(sched.count > 0 ? 'check' : 'plus', 18));
+      }
     }
   }
 
@@ -729,7 +987,7 @@
           actions.push(el('button', {
             type: 'button',
             className: 'btn btn-secondary',
-            text: 'العودة إلى ' + group.labelAr,
+            text: 'العودة إلى المجموعات',
             onClick: function () {
               exitSearchToGroup();
             }
@@ -809,50 +1067,7 @@
   }
 
   function loadGroup(groupId) {
-    if (!api || typeof api.fetchByGroup !== 'function') {
-      state.loading = false;
-      state.error = 'خدمة بيانات التمارين غير متاحة حالياً.';
-      renderExerciseGrid();
-      return;
-    }
-
-    cancelActiveExploreFetch();
-    var controller = typeof AbortController === 'function' ? new AbortController() : null;
-    activeFetchController = controller;
-
-    state.selectedGroupId = groupId;
-    state.isSearchMode = false;
-    state.loading = true;
-    state.error = null;
-    renderMusclePicker();
-    renderExerciseGrid();
-
-    var fetcher = state.mode === 'home' && typeof api.fetchHomeGroup === 'function'
-      ? api.fetchHomeGroup
-      : api.fetchByGroup;
-    fetcher.call(api, groupId, {
-      signal: controller ? controller.signal : undefined,
-      limit: DEFAULT_LIMIT
-    })
-      .then(function (results) {
-        if (controller && controller !== activeFetchController) return;
-        activeFetchController = null;
-        state.exercises = (Array.isArray(results) ? results : [])
-          .map(normalizeExerciseObject)
-          .filter(Boolean);
-        state.loading = false;
-        state.error = null;
-        renderExerciseGrid();
-      })
-      .catch(function (err) {
-        if (err && err.name === 'AbortError') return;
-        if (controller && controller !== activeFetchController) return;
-        activeFetchController = null;
-        state.loading = false;
-        state.exercises = [];
-        state.error = (err && err.userMessage) || 'حدث خطأ أثناء الاتصال بخادم التمارين. حاول مرة أخرى.';
-        renderExerciseGrid();
-      });
+    openCategorySheet(groupId);
   }
 
   function runSearch(rawQuery) {
@@ -877,7 +1092,7 @@
     state.searchQuery = query;
     state.loading = true;
     state.error = null;
-    renderMusclePicker();
+    renderExploreVisibility();
     renderExerciseGrid();
 
     api.searchByName(query, {
@@ -912,7 +1127,9 @@
     }
     dom.searchClearBtn.hidden = true;
     state.searchQuery = '';
-    loadGroup(groupId);
+    state.isSearchMode = false;
+    renderExploreVisibility();
+    openCategorySheet(groupId);
   }
 
   function exitSearchToGroup() {
@@ -921,7 +1138,10 @@
     dom.searchClearBtn.hidden = true;
     state.searchQuery = '';
     state.isSearchMode = false;
-    loadGroup(state.selectedGroupId);
+    state.loading = false;
+    state.error = null;
+    state.exercises = [];
+    renderExploreVisibility();
   }
 
   /* ---------------- Planner View ---------------- */
@@ -1594,11 +1814,38 @@
     }
 
     /* Search Events */
+    if (dom.statTodayCard) {
+      dom.statTodayCard.addEventListener('click', function () {
+        state.selectedDayId = state.todayDayId;
+        state.plannerMode = 'day';
+        setView('planner');
+        renderPlanner();
+      });
+    }
+    if (dom.statActiveCard) {
+      dom.statActiveCard.addEventListener('click', function () {
+        state.plannerMode = 'week';
+        setView('planner');
+        renderPlanner();
+      });
+    }
     if (dom.modeGymBtn) {
       dom.modeGymBtn.addEventListener('click', function () { setMode('gym'); });
     }
     if (dom.modeHomeBtn) {
       dom.modeHomeBtn.addEventListener('click', function () { setMode('home'); });
+    }
+
+    if (dom.sheetCloseBtn) {
+      dom.sheetCloseBtn.addEventListener('click', closeCategorySheet);
+    }
+    if (dom.sheetBackdrop) {
+      dom.sheetBackdrop.addEventListener('click', closeCategorySheet);
+    }
+    if (dom.sheetMoreBtn) {
+      dom.sheetMoreBtn.addEventListener('click', function () {
+        if (!state.sheet.loading) loadSheetPage(false);
+      });
     }
 
     dom.searchInput.addEventListener('input', function () {
@@ -1721,6 +1968,11 @@
     });
 
     document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && state.sheet.open && dom.exerciseModal.hidden) {
+        ev.preventDefault();
+        closeCategorySheet();
+        return;
+      }
       if (ev.key === 'Escape' && !dom.exerciseModal.hidden) {
         ev.preventDefault();
         closeExerciseModal();
@@ -1745,7 +1997,19 @@
     dom.searchForm = document.getElementById('search-form');
     dom.searchInput = document.getElementById('search-input');
     dom.searchClearBtn = document.getElementById('search-clear-btn');
-    dom.musclePicker = document.getElementById('muscle-picker');
+    dom.categoryGrid = document.getElementById('category-grid');
+    dom.categoryHead = document.querySelector('.category-head');
+    dom.categoryTotal = document.getElementById('category-total');
+    dom.sheetWrap = document.getElementById('category-sheet-wrap');
+    dom.sheetBackdrop = document.getElementById('sheet-backdrop');
+    dom.categorySheet = document.getElementById('category-sheet');
+    dom.sheetTitle = document.getElementById('sheet-title');
+    dom.sheetSubtitle = document.getElementById('sheet-subtitle');
+    dom.sheetCloseBtn = document.getElementById('sheet-close-btn');
+    dom.sheetFilters = document.getElementById('sheet-filters');
+    dom.sheetList = document.getElementById('sheet-list');
+    dom.sheetState = document.getElementById('sheet-state');
+    dom.sheetMoreBtn = document.getElementById('sheet-more-btn');
     dom.exploreSubtitle = document.getElementById('explore-subtitle');
     dom.statTodayCard = document.getElementById('stat-today-card');
     dom.statActiveCard = document.getElementById('stat-active-card');
@@ -1811,6 +2075,7 @@
     updateWeekCountBadges();
     renderWeekProgress();
     refreshExploreCardBadges();
+    refreshSheetBadges();
 
     if (state.activeModalExercise) {
       renderModalScheduledInfo(state.activeModalExercise.id);
@@ -1855,10 +2120,10 @@
     bindEvents();
     updateWeekCountBadges();
     renderWeekProgress();
-    renderMusclePicker();
+    renderExploreVisibility();
 
     if (api) {
-      loadGroup(state.selectedGroupId);
+      loadCategoryCounts();
     } else {
       renderExploreState(
         'error',

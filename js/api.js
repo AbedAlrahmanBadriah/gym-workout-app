@@ -17,19 +17,19 @@
       id: 'back',
       labelAr: 'الظهر',
       labelEn: 'Back',
-      targets: ['lats', 'upper back', 'traps', 'spine', 'levator scapulae']
+      targets: ['upper back', 'lats']
     },
     {
       id: 'legs',
       labelAr: 'الأرجل',
       labelEn: 'Legs',
-      targets: ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors']
+      targets: ['glutes', 'hamstrings', 'calves', 'adductors', 'abductors']
     },
     {
       id: 'shoulders',
       labelAr: 'الأكتاف',
       labelEn: 'Shoulders',
-      targets: ['delts', 'shoulders']
+      targets: ['deltoids']
     },
     {
       id: 'arms',
@@ -41,7 +41,7 @@
       id: 'abs',
       labelAr: 'البطن',
       labelEn: 'Abs',
-      targets: ['abs']
+      targets: ['abdominals']
     }
   ];
 

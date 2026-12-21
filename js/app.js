@@ -225,7 +225,10 @@
       bodyParts: Array.isArray(item.bodyParts) ? item.bodyParts : [],
       equipments: Array.isArray(item.equipments) ? item.equipments : [],
       secondaryMuscles: Array.isArray(item.secondaryMuscles) ? item.secondaryMuscles : [],
-      instructions: Array.isArray(item.instructions) ? item.instructions : []
+      instructions: Array.isArray(item.instructions) ? item.instructions : [],
+      descriptionAr: typeof item.descriptionAr === 'string' && item.descriptionAr.trim()
+        ? item.descriptionAr.trim()
+        : (api && typeof api.getExerciseDescription === 'function' ? api.getExerciseDescription(String(id)) : '')
     };
   }
 
@@ -363,7 +366,8 @@
   /* ---------------- Explore View ---------------- */
 
 
-  var MONTH_NAMES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MONTH_NAMES_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var PR_STORAGE_KEY = 'gym_personal_records_v1';
 
   function daySplitLabel(dayId) {
     if (!planner || typeof planner.getDay !== 'function') return '';
@@ -381,6 +385,73 @@
       }
     }
     return labels.join(' + ');
+  }
+
+  function parsePlannedReps(value) {
+    var text = String(value == null ? '' : value).trim().toLowerCase();
+    if (!text || /(?:s|sec|ثانية|ثواني)$/.test(text)) return 0;
+    var range = text.match(/^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)$/);
+    if (range) return (Number(range[1]) + Number(range[2])) / 2;
+    var single = text.match(/^(\d+(?:\.\d+)?)/);
+    return single ? Number(single[1]) : 0;
+  }
+
+  function calculateWeeklyReps() {
+    var total = 0;
+    if (!planner || typeof planner.getDay !== 'function') return 0;
+    for (var d = 0; d < state.days.length; d += 1) {
+      var entries = planner.getDay(state.days[d].id);
+      for (var i = 0; i < entries.length; i += 1) {
+        total += (Number(entries[i].sets) || 0) * parsePlannedReps(entries[i].reps);
+      }
+    }
+    return Math.round(total);
+  }
+
+  function loadPersonalRecords() {
+    var records = { bench: '', deadlift: '', squat: '' };
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(PR_STORAGE_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object') {
+        ['bench', 'deadlift', 'squat'].forEach(function (key) {
+          var value = Number(parsed[key]);
+          if (Number.isFinite(value) && value > 0) records[key] = String(value);
+        });
+      }
+    } catch (err) {
+      // Personal records are optional; keep blank fields if storage is blocked.
+    }
+    return records;
+  }
+
+  function renderPersonalRecords() {
+    if (!dom.prInputs) return;
+    var records = loadPersonalRecords();
+    for (var i = 0; i < dom.prInputs.length; i += 1) {
+      var key = dom.prInputs[i].dataset.pr;
+      if (document.activeElement !== dom.prInputs[i]) {
+        dom.prInputs[i].value = records[key] || '';
+      }
+    }
+  }
+
+  function savePersonalRecord(key, rawValue) {
+    var records = loadPersonalRecords();
+    var value = Number(rawValue);
+    if (Number.isFinite(value) && value > 0) {
+      records[key] = String(Math.min(500, Math.round(value * 2) / 2));
+    } else {
+      records[key] = '';
+    }
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(PR_STORAGE_KEY, JSON.stringify(records));
+      }
+    } catch (err) {
+      // Keep the typed value visible for this session if storage is blocked.
+    }
+    return records[key];
   }
 
   function renderWeekProgress() {
@@ -407,35 +478,53 @@
         (todayInfo.count > 0 ? ' · ' + formatExerciseCountAr(todayInfo.count) : '');
     }
 
-    // Dot-matrix: current month + next two; scheduled weekdays light up.
-    if (dom.activityMonths) {
-      clearNode(dom.activityMonths);
+    if (dom.weeklyRepsValue) {
+      dom.weeklyRepsValue.textContent = String(calculateWeeklyReps());
+    }
+    if (dom.weeklyRepsSummary) {
+      dom.weeklyRepsSummary.textContent = stats.totalExercises > 0
+        ? formatExerciseCountAr(stats.totalExercises) + ' · ' + formatSetCountAr(stats.totalSets) + ' هذا الأسبوع'
+        : 'أضف تمارين إلى جدولك لحساب التكرارات';
+    }
+
+    // Current-month activity square. Scheduled weekdays light up; today is ringed.
+    if (dom.activityGrid) {
+      clearNode(dom.activityGrid);
       var now = new Date();
+      var year = now.getFullYear();
+      var month = now.getMonth();
+      var firstDow = new Date(year, month, 1).getDay();
+      var daysInMonth = new Date(year, month + 1, 0).getDate();
       var scheduledDow = {};
       for (var d = 0; d < state.days.length; d += 1) {
         if ((perDay[state.days[d].id] || { count: 0 }).count > 0) {
           scheduledDow[d] = true;
         }
       }
-      for (var m = 0; m < 3; m += 1) {
-        var monthDate = new Date(now.getFullYear(), now.getMonth() + m, 1);
-        var daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
-        var grid = el('div', { className: 'activity-grid' });
-        for (var day = 1; day <= daysInMonth; day += 1) {
-          var dow = new Date(monthDate.getFullYear(), monthDate.getMonth(), day).getDay();
-          var isToday = m === 0 && day === now.getDate();
-          grid.appendChild(el('span', {
-            className: 'activity-dot' + (scheduledDow[dow] ? ' is-on' : '') + (isToday ? ' is-today' : '')
-          }));
+      if (dom.activityMonthLabel) {
+        dom.activityMonthLabel.textContent = MONTH_NAMES_AR[month] + ' ' + year;
+      }
+      for (var blank = 0; blank < firstDow; blank += 1) {
+        dom.activityGrid.appendChild(el('span', { className: 'activity-dot is-blank' }));
+      }
+      for (var day = 1; day <= daysInMonth; day += 1) {
+        var dow = new Date(year, month, day).getDay();
+        dom.activityGrid.appendChild(el('span', {
+          className: 'activity-dot' + (scheduledDow[dow] ? ' is-on' : '') + (day === now.getDate() ? ' is-today' : ''),
+          title: day + ' ' + MONTH_NAMES_AR[month]
+        }));
+      }
+      if (dom.activitySummary) {
+        var scheduledLabels = [];
+        for (var sd = 0; sd < state.days.length; sd += 1) {
+          if (scheduledDow[sd]) scheduledLabels.push(state.days[sd].labelAr);
         }
-        dom.activityMonths.appendChild(el('div', { className: 'activity-month' }, [
-          el('div', { className: 'activity-month-name', text: MONTH_NAMES_EN[monthDate.getMonth()] }),
-          grid
-        ]));
+        dom.activitySummary.textContent = scheduledLabels.length
+          ? scheduledLabels.join(' · ') + (scheduledLabels.length === 1 ? ' يوم التدريب' : ' أيام التدريب')
+          : 'أضف أيام تدريبك لتظهر هنا';
       }
     }
 
-    // Next scheduled day after today
     if (dom.activityNext) {
       clearNode(dom.activityNext);
       var todayIdx = 0;
@@ -466,6 +555,8 @@
         }));
       }
     }
+
+    renderPersonalRecords();
   }
 
   function setMode(mode) {
@@ -517,9 +608,14 @@
       var group = state.groups[i];
       var count = state.categoryCounts[group.id];
       if (typeof count === 'number') { totalAll += count; hasCounts = true; }
-      var targetLabel = group.targets && group.targets.length
-        ? formatEnglishTerm(group.targets[0])
-        : '';
+      var categorySubtitles = {
+        chest: 'دفع وبناء الصدر',
+        back: 'سحب وتقوية الظهر',
+        legs: 'قوة وثبات',
+        shoulders: 'دفع ورفع جانبي',
+        arms: 'بايسبس وترايسبس',
+        abs: 'ثبات وتحكم'
+      };
       var card = el('button', {
         type: 'button',
         className: 'category-card card-enter' + (i === 0 ? ' is-inverted' : ''),
@@ -539,8 +635,8 @@
         el('span', { className: 'category-card-text' }, [
           el('span', { className: 'category-name', text: group.labelAr }),
           el('span', {
-            className: 'category-sub ltr-text',
-            text: group.labelEn + (targetLabel ? ' · ' + targetLabel : '')
+            className: 'category-sub',
+            text: categorySubtitles[group.id] || 'تمارين أساسية سهلة'
           })
         ])
       ]);
@@ -833,7 +929,6 @@
       dom.exploreStatus.appendChild(
         el('span', { className: 'status-summary' }, [
           el('strong', { text: currentGroup.labelAr + (state.mode === 'home' ? ' · في البيت' : '') }),
-          el('span', { className: 'ltr-text', text: '(' + currentGroup.labelEn + ')' }),
           el('span', { className: 'tabular-nums', text: '— ' + formatExerciseCountAr(state.exercises.length) })
         ])
       );
@@ -883,9 +978,8 @@
     var tags = el('div', { className: 'card-tags' });
     if (exercise.equipments.length > 0) {
       tags.appendChild(el('span', {
-        className: 'tag tag-equipment ltr-text',
-        text: formatEnglishTerm(exercise.equipments[0]),
-        title: translateEquipmentLabel(exercise.equipments[0])
+        className: 'tag tag-equipment',
+        text: translateEquipmentLabel(exercise.equipments[0])
       }));
     }
 
@@ -893,14 +987,13 @@
     var visibleSec = secList.slice(0, MAX_VISIBLE_SECONDARY);
     for (var s = 0; s < visibleSec.length; s += 1) {
       tags.appendChild(el('span', {
-        className: 'tag tag-muted ltr-text',
-        text: formatEnglishTerm(visibleSec[s]),
-        title: translateMuscleLabel(visibleSec[s])
+        className: 'tag tag-muted',
+        text: translateMuscleLabel(visibleSec[s])
       }));
     }
     if (secList.length > MAX_VISIBLE_SECONDARY) {
       tags.appendChild(el('span', {
-        className: 'tag tag-overflow ltr-text',
+        className: 'tag tag-overflow',
         text: '+' + (secList.length - MAX_VISIBLE_SECONDARY)
       }));
     }
@@ -1251,9 +1344,8 @@
     var metaRow = el('div', { className: 'planner-row-meta' });
     if (entry.equipments && entry.equipments.length > 0) {
       metaRow.appendChild(el('span', {
-        className: 'tag tag-equipment ltr-text',
-        text: formatEnglishTerm(entry.equipments[0]),
-        title: translateEquipmentLabel(entry.equipments[0])
+        className: 'tag tag-equipment',
+        text: translateEquipmentLabel(entry.equipments[0])
       }));
     }
     if (entry.targetMuscles && entry.targetMuscles.length > 0) {
@@ -1628,32 +1720,22 @@
     }
   }
 
-  function renderModalInstructions(instructions) {
+  function renderModalInstructions(exercise) {
     clearNode(dom.modalInstructions);
-    if (!Array.isArray(instructions) || instructions.length === 0) {
-      dom.modalInstructions.appendChild(el('p', {
-        className: 'instructions-empty',
-        text: 'لا تتوفر خطوات تفصيلية لهذا التمرين حالياً. يمكنك متابعة العرض المتحرك أعلاه لملاحظة الحركة الصحيحة.'
-      }));
-      return;
+    var description = exercise && typeof exercise.descriptionAr === 'string'
+      ? exercise.descriptionAr.trim()
+      : '';
+    if (!description && exercise && api && typeof api.getExerciseDescription === 'function') {
+      description = api.getExerciseDescription(exercise.id);
     }
-
-    var ol = el('ol', { className: 'instructions-list', dir: 'ltr' });
-    for (var i = 0; i < instructions.length; i += 1) {
-      var step = String(instructions[i] || '').trim();
-      if (!step) continue;
-      ol.appendChild(el('li', { text: step }));
+    if (!description) {
+      description = 'نفّذ الحركة ببطء وتحكم كما في العرض المتحرك، وحافظ على وضعية ثابتة وتنفس منتظم. توقف إذا شعرت بألم حاد.';
     }
-
-    if (!ol.children.length) {
-      dom.modalInstructions.appendChild(el('p', {
-        className: 'instructions-empty',
-        text: 'لا تتوفر خطوات تفصيلية لهذا التمرين حالياً.'
-      }));
-      return;
-    }
-
-    dom.modalInstructions.appendChild(ol);
+    dom.modalInstructions.appendChild(el('p', {
+      className: 'exercise-description-ar',
+      dir: 'rtl',
+      text: description
+    }));
   }
 
   function renderModalDetails(exercise) {
@@ -1661,11 +1743,7 @@
 
     var targetVal = exercise.targetMuscles.length
       ? el('dd', {}, exercise.targetMuscles.map(function (m) {
-          return el('span', { className: 'detail-primary-text' }, [
-            el('span', { text: translateMuscleLabel(m) }),
-            ' ',
-            el('span', { className: 'detail-en-sub ltr-text', text: '(' + formatEnglishTerm(m) + ')' })
-          ]);
+          return el('span', { className: 'detail-primary-text', text: translateMuscleLabel(m) });
         }))
       : el('dd', { text: 'غير محدد' });
 
@@ -1676,11 +1754,7 @@
 
     var equipVal = exercise.equipments.length
       ? el('dd', {}, exercise.equipments.map(function (eq) {
-          return el('span', { className: 'detail-primary-text' }, [
-            el('span', { text: translateEquipmentLabel(eq) }),
-            ' ',
-            el('span', { className: 'detail-en-sub ltr-text', text: '(' + formatEnglishTerm(eq) + ')' })
-          ]);
+          return el('span', { className: 'detail-primary-text', text: translateEquipmentLabel(eq) });
         }))
       : el('dd', { text: 'بدون معدات محددة' });
 
@@ -1694,9 +1768,8 @@
         el('dt', { text: 'العضلات المساعدة' }),
         el('dd', {}, exercise.secondaryMuscles.map(function (m) {
           return el('span', {
-            className: 'tag tag-muted ltr-text',
-            text: formatEnglishTerm(m),
-            title: translateMuscleLabel(m)
+            className: 'tag tag-muted',
+            text: translateMuscleLabel(m)
           });
         }))
       ]));
@@ -1724,7 +1797,7 @@
     renderModalScheduledInfo(exercise.id);
     renderModalDetails(exercise);
     renderModalDayPicker();
-    renderModalInstructions(exercise.instructions);
+    renderModalInstructions(exercise);
 
     dom.modalSetsInput.value = '3';
     dom.modalRepsInput.value = '10';
@@ -1745,7 +1818,7 @@
     }
 
     /* Enrich instructions if opened from older/incomplete planner entry */
-    if ((!exercise.instructions || exercise.instructions.length === 0) && api && typeof api.fetchById === 'function' && exercise.id) {
+    if (!exercise.descriptionAr && api && typeof api.fetchById === 'function' && exercise.id) {
       var controller = typeof AbortController === 'function' ? new AbortController() : null;
       modalFetchController = controller;
       api.fetchById(exercise.id, { signal: controller ? controller.signal : undefined })
@@ -1754,10 +1827,10 @@
           if (controller && controller !== modalFetchController) return;
           modalFetchController = null;
           var normalized = normalizeExerciseObject(full);
-          if (normalized && normalized.instructions.length > 0) {
+          if (normalized && normalized.descriptionAr) {
             state.activeModalExercise = normalized;
             renderModalDetails(normalized);
-            renderModalInstructions(normalized.instructions);
+            renderModalInstructions(normalized);
           }
         })
         .catch(function () {
@@ -1829,11 +1902,22 @@
         renderPlanner();
       });
     }
-    if (dom.statActiveCard) {
-      dom.statActiveCard.addEventListener('click', function () {
+    [dom.statActiveCard, dom.dashboardActivityCard, dom.dashboardRepsCard, dom.activityNext].forEach(function (card) {
+      if (!card) return;
+      card.addEventListener('click', function () {
         state.plannerMode = 'week';
         setView('planner');
         renderPlanner();
+      });
+    });
+    if (dom.prInputs) {
+      dom.prInputs.forEach(function (input) {
+        input.addEventListener('change', function () {
+          input.value = savePersonalRecord(input.dataset.pr, input.value);
+        });
+        input.addEventListener('blur', function () {
+          input.value = savePersonalRecord(input.dataset.pr, input.value);
+        });
       });
     }
     if (dom.modeGymBtn) {
@@ -2019,13 +2103,20 @@
     dom.sheetMoreBtn = document.getElementById('sheet-more-btn');
     dom.exploreSubtitle = document.getElementById('explore-subtitle');
     dom.statTodayCard = document.getElementById('stat-today-card');
+    dom.dashboardActivityCard = document.getElementById('dashboard-activity-card');
+    dom.dashboardRepsCard = document.getElementById('dashboard-reps-card');
     dom.statActiveCard = document.getElementById('stat-active-card');
+    dom.statActiveValue = document.getElementById('stat-active-value');
+    dom.activityNext = document.getElementById('activity-next');
     dom.statTodayRing = document.getElementById('stat-today-ring');
     dom.statTodayTitle = document.getElementById('stat-today-title');
     dom.statTodaySub = document.getElementById('stat-today-sub');
-    dom.statActiveValue = document.getElementById('stat-active-value');
-    dom.activityMonths = document.getElementById('activity-months');
-    dom.activityNext = document.getElementById('activity-next');
+    dom.activityMonthLabel = document.getElementById('activity-month-label');
+    dom.activityGrid = document.getElementById('activity-grid');
+    dom.activitySummary = document.getElementById('activity-summary');
+    dom.weeklyRepsValue = document.getElementById('weekly-reps-value');
+    dom.weeklyRepsSummary = document.getElementById('weekly-reps-summary');
+    dom.prInputs = Array.prototype.slice.call(document.querySelectorAll('[data-pr]'));
     dom.modeToggleThumb = document.getElementById('mode-toggle-thumb');
     dom.modeGymBtn = document.getElementById('mode-gym-btn');
     dom.modeHomeBtn = document.getElementById('mode-home-btn');

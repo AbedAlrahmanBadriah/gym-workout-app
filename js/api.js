@@ -162,12 +162,10 @@
   var searchCache = Object.create(null);
   var byIdCache = Object.create(null);
 
-  // Remembers which ExerciseDB V1 route layout the live server responds to.
-  // Primary routes follow /exercises/target/{t} and /exercises/name/{q}, with
-  // automatic fallback to /exercises/muscles and /exercises/search if the host
-  // returns a route-not-found response.
-  var targetRouteMode = 'target';
-  var searchRouteMode = 'name';
+  // Primary routes use the live ExerciseDB V1 layout (/exercises/muscles and
+  // /exercises/search) to avoid failing 404 requests on load and search.
+  var targetRouteMode = 'muscles';
+  var searchRouteMode = 'search';
 
   function isAbortError(err) {
     return Boolean(err && (err.name === 'AbortError' || err.code === 20));
@@ -473,7 +471,8 @@
       lower.indexOf('cannot get') !== -1 ||
       lower.indexOf('route not found') !== -1 ||
       lower.indexOf('endpoint not found') !== -1 ||
-      (lower.indexOf('not found') !== -1 && lower.indexOf('exercise') === -1)
+      lower.indexOf('the requested resource was not found') !== -1 ||
+      (lower.indexOf('not found') !== -1 && lower.replace(/exercisedb\.dev/g, '').indexOf('exercise') === -1)
     ) {
       return true;
     }
@@ -936,8 +935,8 @@
     targetCache = Object.create(null);
     searchCache = Object.create(null);
     byIdCache = Object.create(null);
-    targetRouteMode = 'target';
-    searchRouteMode = 'name';
+    targetRouteMode = 'muscles';
+    searchRouteMode = 'search';
   }
 
   global.ExerciseAPI = {

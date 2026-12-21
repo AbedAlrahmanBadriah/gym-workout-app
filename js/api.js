@@ -873,6 +873,98 @@
     });
   }
 
+
+  function extractTotal(payload, fallback) {
+    if (payload && payload.meta && typeof payload.meta.total === 'number') {
+      return payload.meta.total;
+    }
+    return fallback;
+  }
+
+  // Paged group fetch for the category sheet. Gym mode pages through the
+  // group's targets on /exercises/muscles (offset advances per target);
+  // home mode and equipment filters page /exercises by bodyParts.
+  // Resolves { items, total, hasMore }.
+  function fetchGroupPage(groupId, options) {
+    var opts = options || {};
+    var key = normalizeWhitespace(groupId).toLowerCase();
+    var group = Object.prototype.hasOwnProperty.call(GROUP_BY_ID, key) ? GROUP_BY_ID[key] : null;
+    if (!group) {
+      return Promise.reject(createUserError(
+        'Unknown muscle group: ' + groupId,
+        'مجموعة العضلات المطلوبة غير معروفة.'
+      ));
+    }
+    var limit = Math.min(normalizeLimit(opts.limit, DEFAULT_LIMIT), MAX_API_LIMIT);
+    var offset = Math.max(0, parseInt(opts.offset, 10) || 0);
+    var equipment = normalizeWhitespace(opts.equipment || '').toLowerCase();
+
+    if (opts.mode === 'home' || equipment) {
+      var eq = opts.mode === 'home' ? 'bodyweight' : equipment;
+      var url = BASE_URL + '/exercises?bodyParts=' + encodeURIComponent(group.bodyPart) +
+        '&equipments=' + encodeURIComponent(eq) +
+        '&limit=' + limit + '&offset=' + offset;
+      return requestJson(url, { signal: opts.signal, allow404: true }).then(function (result) {
+        if (!result.ok) {
+          if (result.status === 404) return { items: [], total: 0, hasMore: false };
+          throw buildHttpError(result.status);
+        }
+        var raw = extractArrayPayload(result.data) || [];
+        var items = normalizeExerciseList(raw);
+        var total = extractTotal(result.data, offset + items.length);
+        return { items: items, total: total, hasMore: offset + items.length < total };
+      });
+    }
+
+    var targets = group.targets;
+    return runWithConcurrency(targets, GROUP_CONCURRENCY, function (target) {
+      var tUrl = BASE_URL + '/exercises/muscles?targetMuscles=' + encodeURIComponent(target) +
+        '&limit=' + limit + '&offset=' + offset;
+      return requestJson(tUrl, { signal: opts.signal, allow404: true }).then(function (result) {
+        if (!result.ok) {
+          if (result.status === 404) return { items: [], total: 0 };
+          throw buildHttpError(result.status);
+        }
+        var raw = extractArrayPayload(result.data) || [];
+        return { items: normalizeExerciseList(raw), total: extractTotal(result.data, raw.length) };
+      });
+    }).then(function (settled) {
+      var lists = [];
+      var total = 0;
+      var errors = [];
+      for (var i = 0; i < settled.length; i += 1) {
+        if (!settled[i]) continue;
+        if (settled[i].status === 'fulfilled') {
+          lists.push(settled[i].value.items);
+          total += settled[i].value.total;
+        } else {
+          errors.push(settled[i].reason);
+        }
+      }
+      if (lists.length === 0 && errors.length) throw errors[0];
+      var items = interleaveLists(lists, limit);
+      return { items: items, total: total, hasMore: items.length >= limit && offset + limit < total };
+    });
+  }
+
+  // Exercise counts per group for the category cards (limit=1 probes).
+  function fetchGroupCounts(mode, options) {
+    var opts = options || {};
+    var ids = Object.keys(GROUP_BY_ID);
+    return runWithConcurrency(ids, GROUP_CONCURRENCY, function (id) {
+      return fetchGroupPage(id, { mode: mode, limit: 1, offset: 0, signal: opts.signal })
+        .then(function (page) { return { id: id, total: page.total }; });
+    }).then(function (settled) {
+      var counts = {};
+      for (var i = 0; i < settled.length; i += 1) {
+        if (settled[i] && settled[i].status === 'fulfilled') {
+          counts[settled[i].value.id] = settled[i].value.total;
+        }
+      }
+      return counts;
+    });
+  }
+
   function searchViaNamePath(query, apiLimit, signal) {
     var url = BASE_URL + '/exercises/name/' + encodeURIComponent(query) + '?limit=' + encodeURIComponent(String(apiLimit));
     return requestJson(url, { signal: signal, allow404: true });
@@ -1003,6 +1095,8 @@
     getMuscleGroups: getMuscleGroups,
     fetchByGroup: fetchByGroup,
     fetchHomeGroup: fetchHomeGroup,
+    fetchGroupPage: fetchGroupPage,
+    fetchGroupCounts: fetchGroupCounts,
     fetchByTarget: fetchByTarget,
     searchByName: searchByName,
     fetchById: fetchById,

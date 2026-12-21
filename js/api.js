@@ -11,36 +11,42 @@
       id: 'chest',
       labelAr: 'الصدر',
       labelEn: 'Chest',
+      bodyPart: 'chest',
       targets: ['pectorals', 'serratus anterior']
     },
     {
       id: 'back',
       labelAr: 'الظهر',
       labelEn: 'Back',
+      bodyPart: 'back',
       targets: ['upper back', 'lats']
     },
     {
       id: 'legs',
       labelAr: 'الأرجل',
       labelEn: 'Legs',
+      bodyPart: 'upper legs',
       targets: ['glutes', 'hamstrings', 'calves', 'adductors', 'abductors']
     },
     {
       id: 'shoulders',
       labelAr: 'الأكتاف',
       labelEn: 'Shoulders',
+      bodyPart: 'shoulders',
       targets: ['deltoids']
     },
     {
       id: 'arms',
       labelAr: 'الذراعان',
       labelEn: 'Arms',
+      bodyPart: 'upper arms',
       targets: ['biceps', 'triceps', 'forearms']
     },
     {
       id: 'abs',
       labelAr: 'البطن',
       labelEn: 'Abs',
+      bodyPart: 'waist',
       targets: ['abdominals']
     }
   ];
@@ -158,6 +164,7 @@
   };
 
   var groupCache = Object.create(null);
+  var homeCache = Object.create(null);
   var targetCache = Object.create(null);
   var searchCache = Object.create(null);
   var byIdCache = Object.create(null);
@@ -816,6 +823,56 @@
     });
   }
 
+
+  // Home mode: bodyweight-only exercises for a group, via the verified
+  // bodyParts + equipments=bodyweight filter on /exercises.
+  function fetchHomeGroup(groupId, options) {
+    var opts = options || {};
+    var key = normalizeWhitespace(groupId).toLowerCase();
+    var group = Object.prototype.hasOwnProperty.call(GROUP_BY_ID, key) ? GROUP_BY_ID[key] : null;
+    if (!group) {
+      return Promise.reject(
+        createUserError(
+          'Unknown muscle group: ' + groupId,
+          'مجموعة العضلات المطلوبة غير معروفة.'
+        )
+      );
+    }
+
+    var limit = normalizeLimit(opts.limit, DEFAULT_LIMIT);
+    var cacheKey = group.id + ':' + limit;
+    if (!opts.force && Object.prototype.hasOwnProperty.call(homeCache, cacheKey)) {
+      return Promise.resolve(cloneExerciseList(homeCache[cacheKey]));
+    }
+
+    var url =
+      BASE_URL +
+      '/exercises?bodyParts=' +
+      encodeURIComponent(group.bodyPart) +
+      '&equipments=bodyweight&limit=' +
+      encodeURIComponent(String(Math.min(limit, MAX_API_LIMIT)));
+
+    return requestJson(url, { signal: opts.signal, allow404: true }).then(function (result) {
+      if (!result.ok) {
+        if (result.status === 404) {
+          homeCache[cacheKey] = [];
+          return [];
+        }
+        throw buildHttpError(result.status);
+      }
+      var rawArray = extractArrayPayload(result.data);
+      if (!rawArray) {
+        throw createUserError(
+          'Unexpected response shape for home endpoint',
+          'استجابة غير متوقعة من خادم التمارين. حاول مرة أخرى.'
+        );
+      }
+      var list = normalizeExerciseList(rawArray).slice(0, limit);
+      homeCache[cacheKey] = list;
+      return cloneExerciseList(list);
+    });
+  }
+
   function searchViaNamePath(query, apiLimit, signal) {
     var url = BASE_URL + '/exercises/name/' + encodeURIComponent(query) + '?limit=' + encodeURIComponent(String(apiLimit));
     return requestJson(url, { signal: signal, allow404: true });
@@ -924,6 +981,7 @@
         id: group.id,
         labelAr: group.labelAr,
         labelEn: group.labelEn,
+        bodyPart: group.bodyPart,
         targets: group.targets.slice()
       });
     }
@@ -932,6 +990,7 @@
 
   function clearCache() {
     groupCache = Object.create(null);
+    homeCache = Object.create(null);
     targetCache = Object.create(null);
     searchCache = Object.create(null);
     byIdCache = Object.create(null);
@@ -943,6 +1002,7 @@
     BASE_URL: BASE_URL,
     getMuscleGroups: getMuscleGroups,
     fetchByGroup: fetchByGroup,
+    fetchHomeGroup: fetchHomeGroup,
     fetchByTarget: fetchByTarget,
     searchByName: searchByName,
     fetchById: fetchById,

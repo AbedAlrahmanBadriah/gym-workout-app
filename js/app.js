@@ -179,6 +179,12 @@
     return n + ' تمريناً';
   }
 
+  function formatBasicExerciseCountAr(count) {
+    var n = Number(count) || 0;
+    if (n >= 3 && n <= 10) return n + ' تمارين أساسية';
+    return formatExerciseCountAr(n) + ' أساسياً';
+  }
+
   function formatSetCountAr(count) {
     var n = Number(count) || 0;
     if (n === 0) return '0 مجموعات';
@@ -479,8 +485,8 @@
     }
     if (dom.exploreSubtitle) {
       dom.exploreSubtitle.textContent = isHome
-        ? 'تمارين بيتية بوزن الجسم، بدون أي معدات. اختر مجموعة عضلية وابدأ.'
-        : 'اختر مجموعة عضلية أو ابحث باسم التمرين بالإنجليزية لبناء جدولك الأسبوعي.';
+        ? 'تمارين بيتية أساسية بوزن الجسم، بدون معدات أو حركات معقدة.'
+        : 'تمارين أساسية سهلة ومختارة بعناية، بدون القائمة الطويلة والتمارين المعقدة.';
     }
     window.clearTimeout(searchDebounceTimer);
     if (dom.searchInput) dom.searchInput.value = '';
@@ -542,7 +548,7 @@
       dom.categoryGrid.appendChild(card);
     }
     if (dom.categoryTotal) {
-      dom.categoryTotal.textContent = hasCounts ? formatExerciseCountAr(totalAll) : '';
+      dom.categoryTotal.textContent = hasCounts ? formatBasicExerciseCountAr(totalAll) : '';
     }
   }
 
@@ -662,7 +668,7 @@
     if (dom.sheetSubtitle) {
       var modeLabel = state.mode === 'home' ? 'البيت · بدون معدات' : 'النادي';
       dom.sheetSubtitle.textContent = state.sheet.total > 0
-        ? formatExerciseCountAr(state.sheet.total) + ' · ' + modeLabel
+        ? formatBasicExerciseCountAr(state.sheet.total) + ' · ' + modeLabel
         : modeLabel;
     }
   }
@@ -996,7 +1002,7 @@
         renderExploreState(
           'empty',
           'لا توجد نتائج مطابقة',
-          'لم نجد تمارين تطابق "' + state.searchQuery + '". جرّب كلمة أقصر بالإنجليزية مثل press أو row أو squat.',
+          'البحث يشمل التمارين الأساسية المختارة فقط. جرّب كلمة أقصر بالإنجليزية مثل press أو row أو squat.',
           actions
         );
       } else {
@@ -1097,7 +1103,8 @@
 
     api.searchByName(query, {
       signal: controller ? controller.signal : undefined,
-      limit: DEFAULT_LIMIT
+      limit: DEFAULT_LIMIT,
+      mode: state.mode
     })
       .then(function (results) {
         if (controller && controller !== activeFetchController) return;

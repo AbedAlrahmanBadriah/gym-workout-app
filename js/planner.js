@@ -191,7 +191,8 @@
       equipments: sanitizeStringArray(raw.equipments),
       targetMuscles: sanitizeStringArray(raw.targetMuscles),
       secondaryMuscles: sanitizeStringArray(raw.secondaryMuscles),
-      instructions: sanitizeStringArray(raw.instructions),
+      instructions: typeof raw.descriptionAr === 'string' && raw.descriptionAr.trim() ? [raw.descriptionAr.trim()] : [],
+      descriptionAr: typeof raw.descriptionAr === 'string' ? raw.descriptionAr.trim() : '',
       sets: sanitizeSets(raw.sets, DEFAULT_SETS),
       reps: sanitizeReps(raw.reps, DEFAULT_REPS),
       addedAt: sanitizeAddedAt(raw.addedAt)
@@ -280,6 +281,7 @@
       targetMuscles: entry.targetMuscles.slice(),
       secondaryMuscles: entry.secondaryMuscles.slice(),
       instructions: entry.instructions.slice(),
+      descriptionAr: entry.descriptionAr || '',
       sets: entry.sets,
       reps: entry.reps,
       addedAt: entry.addedAt
@@ -464,7 +466,8 @@
         equipments: sanitizeStringArray(exercise.equipments),
         targetMuscles: sanitizeStringArray(exercise.targetMuscles),
         secondaryMuscles: sanitizeStringArray(exercise.secondaryMuscles),
-        instructions: sanitizeStringArray(exercise.instructions),
+        instructions: typeof exercise.descriptionAr === 'string' && exercise.descriptionAr.trim() ? [exercise.descriptionAr.trim()] : [],
+        descriptionAr: typeof exercise.descriptionAr === 'string' ? exercise.descriptionAr.trim() : '',
         sets: sanitizeSets(options.sets, DEFAULT_SETS),
         reps: sanitizeReps(options.reps, DEFAULT_REPS),
         addedAt: Date.now()

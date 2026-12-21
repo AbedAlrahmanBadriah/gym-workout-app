@@ -1140,7 +1140,7 @@ img {
 }
 
 .day-meta {
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   color: var(--text-secondary);
 }
 
@@ -1441,7 +1441,7 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -2424,6 +2424,160 @@ img {
 .exercise-card { border-radius: var(--radius-md); }
 .gif-stage { border-radius: 16px; }
 
+
+
+/* Dashboard panel: month activity, weekly reps and PRs in one wide rectangle */
+.dashboard-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 16px;
+  animation-delay: 0.1s;
+}
+.dashboard-columns {
+  display: grid;
+  grid-template-columns: 1fr 0.82fr 1.08fr;
+  min-width: 0;
+}
+.dashboard-column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: right;
+  color: var(--text-primary);
+}
+button.dashboard-column {
+  transition: opacity var(--duration-fast) var(--ease);
+}
+button.dashboard-column:hover { opacity: 0.82; }
+.dashboard-column-activity { padding-left: 12px; }
+.dashboard-column-reps {
+  padding-inline: 12px;
+  border-inline: 1px solid var(--border);
+}
+.dashboard-column-pr { padding-right: 12px; }
+.dashboard-column-title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.dashboard-column-meta {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 0.66rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.dashboard-column-foot {
+  margin: auto 0 0;
+  padding-top: 10px;
+  color: var(--text-secondary);
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+.dashboard-column-activity .activity-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px 3px;
+  justify-items: center;
+  margin-top: 10px;
+}
+.dashboard-column-activity .activity-dot {
+  width: 6px;
+  height: 6px;
+}
+.dashboard-column-activity .activity-dot.is-blank { visibility: hidden; }
+.dashboard-reps-number {
+  display: block;
+  margin-block: auto;
+  padding-block: 14px;
+  font-size: clamp(2.4rem, 12vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -2px;
+  line-height: 1;
+}
+.dashboard-pr-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.pr-input {
+  width: 46px;
+  min-width: 0;
+  height: 27px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background-color: var(--bg-inset);
+  color: var(--text-primary);
+  font-family: var(--font-en);
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+.pr-input::-webkit-outer-spin-button,
+.pr-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.pr-input:focus {
+  outline: none;
+  border-color: var(--border-strong);
+  background-color: var(--bg-surface-hover);
+}
+.dashboard-panel .activity-next {
+  width: 100%;
+  text-align: right;
+  color: var(--text-primary);
+}
+.exercise-description-ar {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.98rem;
+  line-height: 1.9;
+}
+@media (min-width: 768px) {
+  .dashboard-panel { padding: 20px; }
+  .dashboard-column-title { font-size: 0.95rem; }
+  .dashboard-column-meta,
+  .dashboard-column-foot { font-size: 0.76rem; }
+  .dashboard-column-activity { padding-left: 20px; }
+  .dashboard-column-reps { padding-inline: 20px; }
+  .dashboard-column-pr { padding-right: 20px; }
+  .dashboard-column-activity .activity-grid { gap: 9px 6px; }
+  .dashboard-column-activity .activity-dot { width: 9px; height: 9px; }
+  .dashboard-reps-number { font-size: 4rem; }
+  .pr-row { font-size: 0.85rem; }
+  .pr-input { width: 64px; height: 34px; }
+}
+@media (max-width: 380px) {
+  .dashboard-panel { padding: 14px; }
+  .dashboard-column-activity { padding-left: 9px; }
+  .dashboard-column-reps { padding-inline: 9px; }
+  .dashboard-column-pr { padding-right: 9px; }
+  .dashboard-column-title { font-size: 0.76rem; }
+  .pr-input { width: 42px; }
+}
 
 /* ==========================================================================
    Categories + bottom sheet

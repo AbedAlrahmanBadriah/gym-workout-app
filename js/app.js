@@ -26,6 +26,7 @@
     activeView: 'explore',
     groups: [],
     selectedGroupId: 'chest',
+    mode: 'gym',
     isSearchMode: false,
     searchQuery: '',
     exercises: [],
@@ -353,6 +354,73 @@
 
   /* ---------------- Explore View ---------------- */
 
+
+  function renderWeekProgress() {
+    if (!dom.weekProgressDays || !planner) return;
+    var stats = planner.getStats();
+    var perDay = stats.perDay || {};
+    var activeDays = stats.activeDays || 0;
+
+    if (dom.weekProgressValue) {
+      clearNode(dom.weekProgressValue);
+      dom.weekProgressValue.appendChild(document.createTextNode(String(activeDays)));
+      dom.weekProgressValue.appendChild(el('span', { className: 'week-progress-denom', text: '/7 أيام' }));
+    }
+    if (dom.weekProgressFill) {
+      dom.weekProgressFill.style.width = Math.round((activeDays / 7) * 100) + '%';
+    }
+
+    clearNode(dom.weekProgressDays);
+    for (var i = 0; i < state.days.length; i += 1) {
+      var day = state.days[i];
+      var info = perDay[day.id] || { count: 0 };
+      var cls = 'week-day-chip';
+      if (info.count > 0) cls += ' is-active';
+      if (day.id === state.todayDayId) cls += ' is-today';
+      dom.weekProgressDays.appendChild(el('button', {
+        type: 'button',
+        className: cls,
+        text: day.shortAr,
+        'aria-label': day.labelAr + (info.count > 0 ? ' — ' + formatExerciseCountAr(info.count) : ' — راحة'),
+        onClick: (function (did) {
+          return function () {
+            state.selectedDayId = did;
+            state.plannerMode = 'day';
+            setView('planner');
+            renderPlanner();
+          };
+        })(day.id)
+      }));
+    }
+  }
+
+  function setMode(mode) {
+    if (state.mode === mode) return;
+    state.mode = mode;
+    var isHome = mode === 'home';
+    if (dom.modeGymBtn) {
+      dom.modeGymBtn.classList.toggle('is-active', !isHome);
+      dom.modeGymBtn.setAttribute('aria-selected', isHome ? 'false' : 'true');
+    }
+    if (dom.modeHomeBtn) {
+      dom.modeHomeBtn.classList.toggle('is-active', isHome);
+      dom.modeHomeBtn.setAttribute('aria-selected', isHome ? 'true' : 'false');
+    }
+    if (dom.modeToggleThumb) {
+      dom.modeToggleThumb.classList.toggle('is-home', isHome);
+    }
+    if (dom.exploreSubtitle) {
+      dom.exploreSubtitle.textContent = isHome
+        ? 'تمارين بيتية بوزن الجسم، بدون أي معدات. اختر مجموعة عضلية وابدأ.'
+        : 'اختر مجموعة عضلية أو ابحث باسم التمرين بالإنجليزية لبناء جدولك الأسبوعي.';
+    }
+    window.clearTimeout(searchDebounceTimer);
+    if (dom.searchInput) dom.searchInput.value = '';
+    if (dom.searchClearBtn) dom.searchClearBtn.hidden = true;
+    state.searchQuery = '';
+    loadGroup(state.selectedGroupId);
+  }
+
   function renderMusclePicker() {
     clearNode(dom.musclePicker);
     for (var i = 0; i < state.groups.length; i += 1) {
@@ -419,7 +487,7 @@
     if (currentGroup) {
       dom.exploreStatus.appendChild(
         el('span', { className: 'status-summary' }, [
-          el('strong', { text: currentGroup.labelAr }),
+          el('strong', { text: currentGroup.labelAr + (state.mode === 'home' ? ' · في البيت' : '') }),
           el('span', { className: 'ltr-text', text: '(' + currentGroup.labelEn + ')' }),
           el('span', { className: 'tabular-nums', text: '— ' + formatExerciseCountAr(state.exercises.length) })
         ])
@@ -609,7 +677,10 @@
 
     var frag = document.createDocumentFragment();
     for (var i = 0; i < state.exercises.length; i += 1) {
-      frag.appendChild(buildExerciseCard(state.exercises[i]));
+      var card = buildExerciseCard(state.exercises[i]);
+      card.classList.add('card-enter');
+      card.style.animationDelay = Math.min(i, 11) * 45 + 'ms';
+      frag.appendChild(card);
     }
     dom.exerciseGrid.appendChild(frag);
   }
@@ -675,7 +746,10 @@
     renderMusclePicker();
     renderExerciseGrid();
 
-    api.fetchByGroup(groupId, {
+    var fetcher = state.mode === 'home' && typeof api.fetchHomeGroup === 'function'
+      ? api.fetchHomeGroup
+      : api.fetchByGroup;
+    fetcher.call(api, groupId, {
       signal: controller ? controller.signal : undefined,
       limit: DEFAULT_LIMIT
     })
@@ -1439,6 +1513,13 @@
     }
 
     /* Search Events */
+    if (dom.modeGymBtn) {
+      dom.modeGymBtn.addEventListener('click', function () { setMode('gym'); });
+    }
+    if (dom.modeHomeBtn) {
+      dom.modeHomeBtn.addEventListener('click', function () { setMode('home'); });
+    }
+
     dom.searchInput.addEventListener('input', function () {
       var val = dom.searchInput.value;
       dom.searchClearBtn.hidden = !val.length;
@@ -1584,6 +1665,13 @@
     dom.searchInput = document.getElementById('search-input');
     dom.searchClearBtn = document.getElementById('search-clear-btn');
     dom.musclePicker = document.getElementById('muscle-picker');
+    dom.exploreSubtitle = document.getElementById('explore-subtitle');
+    dom.weekProgressValue = document.getElementById('week-progress-value');
+    dom.weekProgressFill = document.getElementById('week-progress-fill');
+    dom.weekProgressDays = document.getElementById('week-progress-days');
+    dom.modeToggleThumb = document.getElementById('mode-toggle-thumb');
+    dom.modeGymBtn = document.getElementById('mode-gym-btn');
+    dom.modeHomeBtn = document.getElementById('mode-home-btn');
     dom.exploreStatus = document.getElementById('explore-status');
     dom.exerciseGrid = document.getElementById('exercise-grid');
     dom.exploreState = document.getElementById('explore-state');
@@ -1635,6 +1723,7 @@
 
   function handlePlannerChange() {
     updateWeekCountBadges();
+    renderWeekProgress();
     refreshExploreCardBadges();
 
     if (state.activeModalExercise) {
@@ -1679,6 +1768,7 @@
 
     bindEvents();
     updateWeekCountBadges();
+    renderWeekProgress();
     renderMusclePicker();
 
     if (api) {

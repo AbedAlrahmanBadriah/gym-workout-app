@@ -355,42 +355,108 @@
   /* ---------------- Explore View ---------------- */
 
 
+  var MONTH_NAMES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function daySplitLabel(dayId) {
+    if (!planner || typeof planner.getDay !== 'function') return '';
+    var entries = planner.getDay(dayId);
+    var seen = {};
+    var labels = [];
+    for (var i = 0; i < entries.length && labels.length < 2; i += 1) {
+      var targets = entries[i].targetMuscles || [];
+      for (var j = 0; j < targets.length && labels.length < 2; j += 1) {
+        var label = translateMuscleLabel(targets[j]);
+        if (label && !seen[label]) {
+          seen[label] = true;
+          labels.push(label);
+        }
+      }
+    }
+    return labels.join(' + ');
+  }
+
   function renderWeekProgress() {
-    if (!dom.weekProgressDays || !planner) return;
+    if (!planner) return;
     var stats = planner.getStats();
     var perDay = stats.perDay || {};
-    var activeDays = stats.activeDays || 0;
+    var today = getDayById(state.todayDayId);
+    var todayInfo = perDay[state.todayDayId] || { count: 0 };
 
-    if (dom.weekProgressValue) {
-      clearNode(dom.weekProgressValue);
-      dom.weekProgressValue.appendChild(document.createTextNode(String(activeDays)));
-      dom.weekProgressValue.appendChild(el('span', { className: 'week-progress-denom', text: '/7 أيام' }));
+    if (dom.statActiveValue) {
+      dom.statActiveValue.textContent = String(stats.activeDays || 0);
     }
-    if (dom.weekProgressFill) {
-      dom.weekProgressFill.style.width = Math.round((activeDays / 7) * 100) + '%';
+    if (dom.statTodayRing) {
+      dom.statTodayRing.textContent = todayInfo.count > 0 ? String(todayInfo.count) : '–';
+      dom.statTodayRing.classList.toggle('is-rest', todayInfo.count === 0);
+    }
+    if (dom.statTodayTitle) {
+      dom.statTodayTitle.textContent = todayInfo.count > 0
+        ? (daySplitLabel(state.todayDayId) || 'تمرين اليوم')
+        : 'يوم راحة';
+    }
+    if (dom.statTodaySub) {
+      dom.statTodaySub.textContent = (today ? today.labelAr : '') +
+        (todayInfo.count > 0 ? ' · ' + formatExerciseCountAr(todayInfo.count) : '');
     }
 
-    clearNode(dom.weekProgressDays);
-    for (var i = 0; i < state.days.length; i += 1) {
-      var day = state.days[i];
-      var info = perDay[day.id] || { count: 0 };
-      var cls = 'week-day-chip';
-      if (info.count > 0) cls += ' is-active';
-      if (day.id === state.todayDayId) cls += ' is-today';
-      dom.weekProgressDays.appendChild(el('button', {
-        type: 'button',
-        className: cls,
-        text: day.shortAr,
-        'aria-label': day.labelAr + (info.count > 0 ? ' — ' + formatExerciseCountAr(info.count) : ' — راحة'),
-        onClick: (function (did) {
-          return function () {
-            state.selectedDayId = did;
-            state.plannerMode = 'day';
-            setView('planner');
-            renderPlanner();
-          };
-        })(day.id)
-      }));
+    // Dot-matrix: current month + next two; scheduled weekdays light up.
+    if (dom.activityMonths) {
+      clearNode(dom.activityMonths);
+      var now = new Date();
+      var scheduledDow = {};
+      for (var d = 0; d < state.days.length; d += 1) {
+        if ((perDay[state.days[d].id] || { count: 0 }).count > 0) {
+          scheduledDow[d] = true;
+        }
+      }
+      for (var m = 0; m < 3; m += 1) {
+        var monthDate = new Date(now.getFullYear(), now.getMonth() + m, 1);
+        var daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
+        var grid = el('div', { className: 'activity-grid' });
+        for (var day = 1; day <= daysInMonth; day += 1) {
+          var dow = new Date(monthDate.getFullYear(), monthDate.getMonth(), day).getDay();
+          var isToday = m === 0 && day === now.getDate();
+          grid.appendChild(el('span', {
+            className: 'activity-dot' + (scheduledDow[dow] ? ' is-on' : '') + (isToday ? ' is-today' : '')
+          }));
+        }
+        dom.activityMonths.appendChild(el('div', { className: 'activity-month' }, [
+          el('div', { className: 'activity-month-name', text: MONTH_NAMES_EN[monthDate.getMonth()] }),
+          grid
+        ]));
+      }
+    }
+
+    // Next scheduled day after today
+    if (dom.activityNext) {
+      clearNode(dom.activityNext);
+      var todayIdx = 0;
+      for (var t = 0; t < state.days.length; t += 1) {
+        if (state.days[t].id === state.todayDayId) todayIdx = t;
+      }
+      var next = null;
+      for (var k = 1; k <= 7; k += 1) {
+        var cand = state.days[(todayIdx + k) % 7];
+        if ((perDay[cand.id] || { count: 0 }).count > 0) {
+          next = { day: cand, inDays: k };
+          break;
+        }
+      }
+      if (next) {
+        dom.activityNext.appendChild(el('span', { className: 'stat-ring is-dim', text: String((perDay[next.day.id] || {}).count || 0) }));
+        dom.activityNext.appendChild(el('span', { className: 'stat-card-text' }, [
+          el('span', { className: 'stat-card-title', text: daySplitLabel(next.day.id) || 'التمرين القادم' }),
+          el('span', {
+            className: 'stat-card-sub',
+            text: next.day.labelAr + (next.inDays === 1 ? ' · غداً' : ' · بعد ' + next.inDays + ' أيام')
+          })
+        ]));
+      } else {
+        dom.activityNext.appendChild(el('span', {
+          className: 'activity-empty',
+          text: 'جدولك فارغ — أضف تمارين لأيامك من الأسفل'
+        }));
+      }
     }
   }
 
@@ -398,6 +464,21 @@
     if (state.mode === mode) return;
     state.mode = mode;
     var isHome = mode === 'home';
+    if (dom.statTodayCard) {
+      dom.statTodayCard.addEventListener('click', function () {
+        state.selectedDayId = state.todayDayId;
+        state.plannerMode = 'day';
+        setView('planner');
+        renderPlanner();
+      });
+    }
+    if (dom.statActiveCard) {
+      dom.statActiveCard.addEventListener('click', function () {
+        state.plannerMode = 'week';
+        setView('planner');
+        renderPlanner();
+      });
+    }
     if (dom.modeGymBtn) {
       dom.modeGymBtn.classList.toggle('is-active', !isHome);
       dom.modeGymBtn.setAttribute('aria-selected', isHome ? 'false' : 'true');
@@ -1666,9 +1747,14 @@
     dom.searchClearBtn = document.getElementById('search-clear-btn');
     dom.musclePicker = document.getElementById('muscle-picker');
     dom.exploreSubtitle = document.getElementById('explore-subtitle');
-    dom.weekProgressValue = document.getElementById('week-progress-value');
-    dom.weekProgressFill = document.getElementById('week-progress-fill');
-    dom.weekProgressDays = document.getElementById('week-progress-days');
+    dom.statTodayCard = document.getElementById('stat-today-card');
+    dom.statActiveCard = document.getElementById('stat-active-card');
+    dom.statTodayRing = document.getElementById('stat-today-ring');
+    dom.statTodayTitle = document.getElementById('stat-today-title');
+    dom.statTodaySub = document.getElementById('stat-today-sub');
+    dom.statActiveValue = document.getElementById('stat-active-value');
+    dom.activityMonths = document.getElementById('activity-months');
+    dom.activityNext = document.getElementById('activity-next');
     dom.modeToggleThumb = document.getElementById('mode-toggle-thumb');
     dom.modeGymBtn = document.getElementById('mode-gym-btn');
     dom.modeHomeBtn = document.getElementById('mode-home-btn');

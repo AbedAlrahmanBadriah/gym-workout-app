@@ -148,13 +148,15 @@
           <button type="submit" id="search-submit-btn" class="btn btn-subtle search-submit-btn">بحث</button>
         </form>
 
-        <div class="muscle-picker-wrap">
-          <div id="muscle-picker" class="muscle-picker" role="tablist" aria-label="المجموعات العضلية"></div>
+        <div class="category-head rise">
+          <span class="category-head-label">اختر مجموعة عضلية</span>
+          <span class="category-head-total tabular-nums" id="category-total"></span>
         </div>
+        <div id="category-grid" class="category-grid" aria-label="المجموعات العضلية"></div>
 
-        <div id="explore-status" class="explore-status" aria-live="polite"></div>
+        <div id="explore-status" class="explore-status" aria-live="polite" hidden></div>
 
-        <div id="exercise-grid" class="exercise-grid" aria-live="polite"></div>
+        <div id="exercise-grid" class="exercise-grid" aria-live="polite" hidden></div>
         <div id="explore-state" class="state-container" hidden></div>
       </div>
     </section>
@@ -398,6 +400,30 @@
           <div id="modal-instructions"></div>
         </section>
       </div>
+    </div>
+  </div>
+
+  <!-- Category Bottom Sheet -->
+  <div id="category-sheet-wrap" class="sheet-wrap" hidden>
+    <div class="sheet-backdrop" id="sheet-backdrop"></div>
+    <div class="sheet" id="category-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 class="sheet-title" id="sheet-title">الصدر</h2>
+          <p class="sheet-subtitle" id="sheet-subtitle"></p>
+        </div>
+        <button type="button" class="icon-btn sheet-close-btn" id="sheet-close-btn" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-filters" id="sheet-filters" role="tablist" aria-label="فلتر المعدات"></div>
+      <div class="sheet-list" id="sheet-list" aria-live="polite"></div>
+      <div class="sheet-state" id="sheet-state" hidden></div>
+      <button type="button" class="btn btn-secondary btn-block sheet-more-btn" id="sheet-more-btn" hidden>حمّل المزيد</button>
     </div>
   </div>
 

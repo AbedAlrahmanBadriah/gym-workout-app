@@ -1,0 +1,29 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - initial-app
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Trigger Cloudflare Workers Build
+        env:
+          CF_DEPLOY_HOOK_URL: ${{ secrets.CF_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$CF_DEPLOY_HOOK_URL" ]; then
+            echo "Missing CF_DEPLOY_HOOK_URL secret" >&2
+            exit 1
+          fi
+          resp=$(curl -fsS -X POST "$CF_DEPLOY_HOOK_URL")
+          echo "$resp" | grep -qE '"success"[[:space:]]*:[[:space:]]*true' || {
+            echo "Cloudflare Deploy Hook did not return success:true" >&2
+            echo "$resp" >&2
+            exit 1
+          }
+          echo "Cloudflare Workers Build triggered successfully."

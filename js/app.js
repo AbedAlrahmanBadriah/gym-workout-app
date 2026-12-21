@@ -1,0 +1,1709 @@
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var SEARCH_DEBOUNCE_MS = 350;
+  var DEFAULT_LIMIT = 24;
+  var SKELETON_COUNT = 8;
+  var MAX_VISIBLE_SECONDARY = 2;
+
+  var ICON_PATHS = {
+    plus: ['M12 5v14', 'M5 12h14'],
+    minus: ['M5 12h14'],
+    check: ['M20 6 9 17l-5-5'],
+    search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'm20 20-3.5-3.5'],
+    arrowUp: ['m18 15-6-6-6 6'],
+    arrowDown: ['m6 9 6 6 6-6'],
+    trash: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6'],
+    dumbbell: ['M6.5 6.5v11', 'M3.5 9v6', 'M17.5 6.5v11', 'M20.5 9v6', 'M6.5 12h11'],
+    alert: ['M12 9v4', 'M12 17h.01', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'],
+    refresh: ['M21 12a9 9 0 1 1-2.64-6.36', 'M21 3v6h-6'],
+    calendar: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M16 3v4', 'M8 3v4', 'M3 10h18'],
+    arrowBack: ['M19 12H5', 'm12 19 7-7-7-7']
+  };
+
+  var state = {
+    activeView: 'explore',
+    groups: [],
+    selectedGroupId: 'chest',
+    isSearchMode: false,
+    searchQuery: '',
+    exercises: [],
+    loading: false,
+    error: null,
+    days: [],
+    todayDayId: 'sun',
+    selectedDayId: 'sun',
+    plannerMode: 'day',
+    confirmClearDay: false,
+    activeModalExercise: null,
+    modalSelectedDayId: 'sun',
+    modalSets: 3,
+    modalReps: '10',
+    lastFocusedElement: null
+  };
+
+  var dom = {};
+  var activeFetchController = null;
+  var modalFetchController = null;
+  var searchDebounceTimer = null;
+  var feedbackTimer = null;
+  var suppressDayListRerender = false;
+  var api = null;
+  var planner = null;
+  var unsubscribePlanner = null;
+
+  /* ---------------- Safe DOM & SVG Helpers ---------------- */
+
+  function svgIcon(name, size, className) {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    var dim = String(size || 18);
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', dim);
+    svg.setAttribute('height', dim);
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.75');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    if (className) {
+      svg.setAttribute('class', className);
+    }
+
+    var paths = ICON_PATHS[name] || [];
+    for (var i = 0; i < paths.length; i += 1) {
+      var path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', paths[i]);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+
+  function el(tag, props, children) {
+    var node = document.createElement(tag);
+    if (props) {
+      var keys = Object.keys(props);
+      for (var i = 0; i < keys.length; i += 1) {
+        var key = keys[i];
+        var val = props[key];
+        if (val === undefined || val === null || val === false) {
+          continue;
+        }
+        if (key === 'className') {
+          node.className = val;
+        } else if (key === 'text') {
+          node.textContent = String(val);
+        } else if (key === 'dataset' && typeof val === 'object') {
+          var dKeys = Object.keys(val);
+          for (var j = 0; j < dKeys.length; j += 1) {
+            node.dataset[dKeys[j]] = String(val[dKeys[j]]);
+          }
+        } else if (key.indexOf('on') === 0 && typeof val === 'function') {
+          node.addEventListener(key.slice(2).toLowerCase(), val);
+        } else if (val === true) {
+          node.setAttribute(key, '');
+        } else {
+          node.setAttribute(key, String(val));
+        }
+      }
+    }
+
+    if (children !== undefined && children !== null) {
+      var list = Array.isArray(children) ? children : [children];
+      for (var c = 0; c < list.length; c += 1) {
+        var child = list[c];
+        if (child === null || child === undefined || child === false) {
+          continue;
+        }
+        if (typeof child === 'string' || typeof child === 'number') {
+          node.appendChild(document.createTextNode(String(child)));
+        } else {
+          node.appendChild(child);
+        }
+      }
+    }
+    return node;
+  }
+
+  function clearNode(node) {
+    while (node && node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  /* ---------------- Formatting Helpers ---------------- */
+
+  function formatEnglishTerm(term) {
+    var str = typeof term === 'string' ? term.trim() : '';
+    if (!str) {
+      return '';
+    }
+    if (api && typeof api.formatTerm === 'function') {
+      return api.formatTerm(str);
+    }
+    return str.replace(/\b[a-z]/g, function (ch) {
+      return ch.toUpperCase();
+    });
+  }
+
+  function translateMuscleLabel(term) {
+    if (!term) {
+      return '';
+    }
+    if (api && typeof api.translateMuscle === 'function') {
+      return api.translateMuscle(term);
+    }
+    return formatEnglishTerm(term);
+  }
+
+  function translateEquipmentLabel(term) {
+    if (!term) {
+      return '';
+    }
+    if (api && typeof api.translateEquipment === 'function') {
+      return api.translateEquipment(term);
+    }
+    return formatEnglishTerm(term);
+  }
+
+  function formatExerciseCountAr(count) {
+    var n = Number(count) || 0;
+    if (n === 0) return 'لا تمارين';
+    if (n === 1) return 'تمرين واحد';
+    if (n === 2) return 'تمرينان';
+    if (n >= 3 && n <= 10) return n + ' تمارين';
+    return n + ' تمريناً';
+  }
+
+  function formatSetCountAr(count) {
+    var n = Number(count) || 0;
+    if (n === 0) return '0 مجموعات';
+    if (n === 1) return 'مجموعة واحدة';
+    if (n === 2) return 'مجموعتان';
+    if (n >= 3 && n <= 10) return n + ' مجموعات';
+    return n + ' مجموعة';
+  }
+
+  function getGroupById(groupId) {
+    for (var i = 0; i < state.groups.length; i += 1) {
+      if (state.groups[i].id === groupId) {
+        return state.groups[i];
+      }
+    }
+    return state.groups[0] || null;
+  }
+
+  function getDayById(dayId) {
+    for (var i = 0; i < state.days.length; i += 1) {
+      if (state.days[i].id === dayId) {
+        return state.days[i];
+      }
+    }
+    return state.days[0] || null;
+  }
+
+  function normalizeExerciseObject(item) {
+    if (!item || typeof item !== 'object') {
+      return null;
+    }
+    var id = item.id || item.exerciseId || '';
+    return {
+      id: String(id),
+      name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Exercise',
+      gifUrl: typeof item.gifUrl === 'string' ? item.gifUrl.trim() : '',
+      targetMuscles: Array.isArray(item.targetMuscles) ? item.targetMuscles : [],
+      bodyParts: Array.isArray(item.bodyParts) ? item.bodyParts : [],
+      equipments: Array.isArray(item.equipments) ? item.equipments : [],
+      secondaryMuscles: Array.isArray(item.secondaryMuscles) ? item.secondaryMuscles : [],
+      instructions: Array.isArray(item.instructions) ? item.instructions : []
+    };
+  }
+
+  function buildGifFallback(compact) {
+    return el('div', { className: 'gif-fallback' }, [
+      svgIcon('dumbbell', compact ? 22 : 30),
+      compact ? null : el('span', { text: 'تعذر تحميل الصورة' })
+    ]);
+  }
+
+  function populateGifContainer(container, gifUrl, altText, compact) {
+    clearNode(container);
+    if (!gifUrl) {
+      container.appendChild(buildGifFallback(compact));
+      return;
+    }
+
+    var img = el('img', {
+      src: gifUrl,
+      alt: altText ? 'عرض متحرك لتمرين ' + altText : 'عرض متحرك للتمرين',
+      loading: 'lazy',
+      decoding: 'async'
+    });
+
+    img.addEventListener('error', function () {
+      clearNode(container);
+      container.appendChild(buildGifFallback(compact));
+    });
+
+    container.appendChild(img);
+  }
+
+  function getScheduledDaysLabel(exerciseId) {
+    if (!planner || !exerciseId || typeof planner.getExerciseDays !== 'function') {
+      return { count: 0, text: '' };
+    }
+    var dayIds = planner.getExerciseDays(exerciseId) || [];
+    if (dayIds.length === 0) {
+      return { count: 0, text: '' };
+    }
+    var labels = [];
+    for (var i = 0; i < dayIds.length; i += 1) {
+      var d = getDayById(dayIds[i]);
+      if (d) {
+        labels.push(d.shortAr || d.labelAr);
+      }
+    }
+    if (labels.length <= 2) {
+      return { count: dayIds.length, text: labels.join('، ') };
+    }
+    return { count: dayIds.length, text: labels.length + ' أيام' };
+  }
+
+  /* ---------------- Toast ---------------- */
+
+  function showToast(message, isNeutral) {
+    if (!dom.toastRegion || !message) {
+      return;
+    }
+    var toast = el('div', {
+      className: isNeutral ? 'toast is-neutral' : 'toast',
+      role: 'status'
+    }, [
+      svgIcon(isNeutral ? 'calendar' : 'check', 16),
+      el('span', { text: message })
+    ]);
+
+    dom.toastRegion.appendChild(toast);
+
+    while (dom.toastRegion.children.length > 3) {
+      dom.toastRegion.removeChild(dom.toastRegion.firstChild);
+    }
+
+    window.setTimeout(function () {
+      toast.classList.add('is-leaving');
+      window.setTimeout(function () {
+        if (toast.parentNode) {
+          toast.parentNode.removeChild(toast);
+        }
+      }, 180);
+    }, 2800);
+  }
+
+  /* ---------------- Navigation & View Switching ---------------- */
+
+  function setView(viewName) {
+    if (viewName !== 'explore' && viewName !== 'planner') {
+      return;
+    }
+    state.activeView = viewName;
+    state.confirmClearDay = false;
+
+    var isExplore = viewName === 'explore';
+    dom.viewExplore.hidden = !isExplore;
+    dom.viewPlanner.hidden = isExplore;
+
+    var navButtons = [
+      { btn: dom.navDesktopExplore, active: isExplore },
+      { btn: dom.navDesktopPlanner, active: !isExplore },
+      { btn: dom.navMobileExplore, active: isExplore },
+      { btn: dom.navMobilePlanner, active: !isExplore }
+    ];
+
+    for (var i = 0; i < navButtons.length; i += 1) {
+      var item = navButtons[i];
+      if (!item.btn) continue;
+      item.btn.classList.toggle('is-active', item.active);
+      if (item.active) {
+        item.btn.setAttribute('aria-current', 'page');
+      } else {
+        item.btn.removeAttribute('aria-current');
+      }
+    }
+
+    if (!isExplore) {
+      renderPlanner();
+    }
+
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function updateWeekCountBadges() {
+    var total = 0;
+    if (planner && typeof planner.getStats === 'function') {
+      total = planner.getStats().totalExercises || 0;
+    }
+    var badges = [dom.desktopWeekCount, dom.mobileWeekCount];
+    for (var i = 0; i < badges.length; i += 1) {
+      if (!badges[i]) continue;
+      badges[i].textContent = String(total);
+      badges[i].classList.toggle('has-items', total > 0);
+    }
+  }
+
+  /* ---------------- Explore View ---------------- */
+
+  function renderMusclePicker() {
+    clearNode(dom.musclePicker);
+    for (var i = 0; i < state.groups.length; i += 1) {
+      var group = state.groups[i];
+      var isActive = !state.isSearchMode && state.selectedGroupId === group.id;
+      var chip = el('button', {
+        type: 'button',
+        className: isActive ? 'muscle-chip is-active' : 'muscle-chip',
+        role: 'tab',
+        'aria-selected': isActive ? 'true' : 'false',
+        dataset: { groupId: group.id },
+        text: group.labelAr,
+        onClick: (function (gid) {
+          return function () {
+            selectMuscleGroup(gid);
+          };
+        })(group.id)
+      });
+      dom.musclePicker.appendChild(chip);
+    }
+  }
+
+  function renderExploreStatus() {
+    clearNode(dom.exploreStatus);
+
+    if (state.loading) {
+      var loadingText = state.isSearchMode
+        ? 'جارٍ البحث عن التمارين...'
+        : 'جارٍ تحميل التمارين...';
+      dom.exploreStatus.appendChild(el('span', { className: 'status-summary', text: loadingText }));
+      return;
+    }
+
+    if (state.error) {
+      return;
+    }
+
+    if (state.isSearchMode) {
+      var activeGroup = getGroupById(state.selectedGroupId);
+      var summary = el('span', { className: 'status-summary' }, [
+        el('span', { text: 'نتائج البحث عن' }),
+        el('strong', { className: 'ltr-text', text: '"' + state.searchQuery + '"' }),
+        el('span', { className: 'tabular-nums', text: '— ' + formatExerciseCountAr(state.exercises.length) })
+      ]);
+      dom.exploreStatus.appendChild(summary);
+
+      if (activeGroup) {
+        dom.exploreStatus.appendChild(
+          el('button', {
+            type: 'button',
+            className: 'status-reset-btn',
+            onClick: function () {
+              exitSearchToGroup();
+            }
+          }, [
+            el('span', { text: 'العودة إلى ' + activeGroup.labelAr })
+          ])
+        );
+      }
+      return;
+    }
+
+    var currentGroup = getGroupById(state.selectedGroupId);
+    if (currentGroup) {
+      dom.exploreStatus.appendChild(
+        el('span', { className: 'status-summary' }, [
+          el('strong', { text: currentGroup.labelAr }),
+          el('span', { className: 'ltr-text', text: '(' + currentGroup.labelEn + ')' }),
+          el('span', { className: 'tabular-nums', text: '— ' + formatExerciseCountAr(state.exercises.length) })
+        ])
+      );
+    }
+  }
+
+  function renderSkeletons() {
+    clearNode(dom.exerciseGrid);
+    dom.exerciseGrid.hidden = false;
+    dom.exploreState.hidden = true;
+
+    for (var i = 0; i < SKELETON_COUNT; i += 1) {
+      var card = el('div', { className: 'skeleton-card', 'aria-hidden': 'true' }, [
+        el('div', { className: 'skeleton-block skeleton-stage' }),
+        el('div', { className: 'skeleton-block skeleton-line skeleton-line-lg' }),
+        el('div', { className: 'skeleton-block skeleton-line skeleton-line-md' }),
+        el('div', { className: 'skeleton-block skeleton-line skeleton-line-sm' })
+      ]);
+      dom.exerciseGrid.appendChild(card);
+    }
+  }
+
+  function renderExploreState(kind, title, message, actions) {
+    clearNode(dom.exerciseGrid);
+    dom.exerciseGrid.hidden = true;
+    clearNode(dom.exploreState);
+    dom.exploreState.hidden = false;
+
+    var iconWrap = el('div', {
+      className: kind === 'error' ? 'state-icon is-error' : 'state-icon'
+    }, svgIcon(kind === 'error' ? 'alert' : 'search', 22));
+
+    dom.exploreState.appendChild(iconWrap);
+    dom.exploreState.appendChild(el('h3', { className: 'state-title', text: title }));
+    dom.exploreState.appendChild(el('p', { className: 'state-text', text: message }));
+
+    if (actions && actions.length) {
+      dom.exploreState.appendChild(el('div', { className: 'state-actions' }, actions));
+    }
+  }
+
+  function buildExerciseCard(exercise) {
+    var sched = getScheduledDaysLabel(exercise.id);
+    var stage = el('div', { className: 'gif-stage' });
+    populateGifContainer(stage, exercise.gifUrl, exercise.name, false);
+
+    var tags = el('div', { className: 'card-tags' });
+    if (exercise.equipments.length > 0) {
+      tags.appendChild(el('span', {
+        className: 'tag tag-equipment ltr-text',
+        text: formatEnglishTerm(exercise.equipments[0]),
+        title: translateEquipmentLabel(exercise.equipments[0])
+      }));
+    }
+
+    var secList = exercise.secondaryMuscles || [];
+    var visibleSec = secList.slice(0, MAX_VISIBLE_SECONDARY);
+    for (var s = 0; s < visibleSec.length; s += 1) {
+      tags.appendChild(el('span', {
+        className: 'tag tag-muted ltr-text',
+        text: formatEnglishTerm(visibleSec[s]),
+        title: translateMuscleLabel(visibleSec[s])
+      }));
+    }
+    if (secList.length > MAX_VISIBLE_SECONDARY) {
+      tags.appendChild(el('span', {
+        className: 'tag tag-overflow ltr-text',
+        text: '+' + (secList.length - MAX_VISIBLE_SECONDARY)
+      }));
+    }
+
+    var mainBtn = el('button', {
+      type: 'button',
+      className: 'exercise-card-main',
+      'aria-label': 'عرض تفاصيل تمرين ' + exercise.name,
+      onClick: function () {
+        openExerciseModal(exercise, false);
+      }
+    }, [
+      stage,
+      el('div', { className: 'card-body' }, [
+        el('div', { className: 'card-title-row' }, [
+          el('h3', { className: 'card-name', dir: 'ltr', text: exercise.name })
+        ]),
+        tags
+      ])
+    ]);
+
+    var footerStatus = sched.count > 0
+      ? el('span', {
+          className: 'scheduled-badge',
+          dataset: { role: 'card-sched' }
+        }, [
+          svgIcon('check', 13),
+          el('span', { text: 'في جدولك · ' + sched.text })
+        ])
+      : el('span', {
+          className: 'card-hint',
+          dataset: { role: 'card-sched' },
+          text: 'اضغط للتفاصيل'
+        });
+
+    var quickAddBtn = el('button', {
+      type: 'button',
+      className: sched.count > 0 ? 'quick-add-btn is-scheduled' : 'quick-add-btn',
+      'aria-label': 'إضافة تمرين ' + exercise.name + ' إلى الجدول الأسبوعي',
+      title: 'أضف إلى أسبوعي',
+      dataset: { role: 'quick-add' },
+      onClick: function (ev) {
+        ev.stopPropagation();
+        openExerciseModal(exercise, true);
+      }
+    }, svgIcon(sched.count > 0 ? 'check' : 'plus', 18));
+
+    return el('article', {
+      className: 'exercise-card',
+      dataset: { exerciseId: exercise.id }
+    }, [
+      mainBtn,
+      el('div', { className: 'card-footer' }, [
+        footerStatus,
+        quickAddBtn
+      ])
+    ]);
+  }
+
+  function renderExerciseGrid() {
+    renderExploreStatus();
+
+    if (state.loading) {
+      renderSkeletons();
+      return;
+    }
+
+    if (state.error) {
+      var retryBtn = el('button', {
+        type: 'button',
+        className: 'btn btn-primary',
+        onClick: function () {
+          if (state.isSearchMode) {
+            runSearch(state.searchQuery);
+          } else {
+            loadGroup(state.selectedGroupId);
+          }
+        }
+      }, [svgIcon('refresh', 16), el('span', { text: 'إعادة المحاولة' })]);
+
+      renderExploreState('error', 'تعذر تحميل التمارين', state.error, [retryBtn]);
+      return;
+    }
+
+    if (!state.exercises.length) {
+      if (state.isSearchMode) {
+        var group = getGroupById(state.selectedGroupId);
+        var actions = [];
+        if (group) {
+          actions.push(el('button', {
+            type: 'button',
+            className: 'btn btn-secondary',
+            text: 'العودة إلى ' + group.labelAr,
+            onClick: function () {
+              exitSearchToGroup();
+            }
+          }));
+        }
+        renderExploreState(
+          'empty',
+          'لا توجد نتائج مطابقة',
+          'لم نجد تمارين تطابق "' + state.searchQuery + '". جرّب كلمة أقصر بالإنجليزية مثل press أو row أو squat.',
+          actions
+        );
+      } else {
+        renderExploreState(
+          'empty',
+          'لا توجد تمارين متاحة',
+          'لم يتم العثور على تمارين لهذه المجموعة حالياً.',
+          []
+        );
+      }
+      return;
+    }
+
+    clearNode(dom.exerciseGrid);
+    dom.exploreState.hidden = true;
+    dom.exerciseGrid.hidden = false;
+
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < state.exercises.length; i += 1) {
+      frag.appendChild(buildExerciseCard(state.exercises[i]));
+    }
+    dom.exerciseGrid.appendChild(frag);
+  }
+
+  function refreshExploreCardBadges() {
+    var cards = dom.exerciseGrid.querySelectorAll('.exercise-card');
+    for (var i = 0; i < cards.length; i += 1) {
+      var card = cards[i];
+      var exId = card.dataset.exerciseId;
+      if (!exId) continue;
+      var sched = getScheduledDaysLabel(exId);
+      var statusEl = card.querySelector('[data-role="card-sched"]');
+      var addBtn = card.querySelector('[data-role="quick-add"]');
+
+      if (statusEl && statusEl.parentNode) {
+        var nextStatus = sched.count > 0
+          ? el('span', {
+              className: 'scheduled-badge',
+              dataset: { role: 'card-sched' }
+            }, [
+              svgIcon('check', 13),
+              el('span', { text: 'في جدولك · ' + sched.text })
+            ])
+          : el('span', {
+              className: 'card-hint',
+              dataset: { role: 'card-sched' },
+              text: 'اضغط للتفاصيل'
+            });
+        statusEl.parentNode.replaceChild(nextStatus, statusEl);
+      }
+
+      if (addBtn) {
+        addBtn.classList.toggle('is-scheduled', sched.count > 0);
+        clearNode(addBtn);
+        addBtn.appendChild(svgIcon(sched.count > 0 ? 'check' : 'plus', 18));
+      }
+    }
+  }
+
+  function cancelActiveExploreFetch() {
+    if (activeFetchController) {
+      activeFetchController.abort();
+      activeFetchController = null;
+    }
+  }
+
+  function loadGroup(groupId) {
+    if (!api || typeof api.fetchByGroup !== 'function') {
+      state.loading = false;
+      state.error = 'خدمة بيانات التمارين غير متاحة حالياً.';
+      renderExerciseGrid();
+      return;
+    }
+
+    cancelActiveExploreFetch();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    activeFetchController = controller;
+
+    state.selectedGroupId = groupId;
+    state.isSearchMode = false;
+    state.loading = true;
+    state.error = null;
+    renderMusclePicker();
+    renderExerciseGrid();
+
+    api.fetchByGroup(groupId, {
+      signal: controller ? controller.signal : undefined,
+      limit: DEFAULT_LIMIT
+    })
+      .then(function (results) {
+        if (controller && controller !== activeFetchController) return;
+        activeFetchController = null;
+        state.exercises = (Array.isArray(results) ? results : [])
+          .map(normalizeExerciseObject)
+          .filter(Boolean);
+        state.loading = false;
+        state.error = null;
+        renderExerciseGrid();
+      })
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        if (controller && controller !== activeFetchController) return;
+        activeFetchController = null;
+        state.loading = false;
+        state.exercises = [];
+        state.error = (err && err.userMessage) || 'حدث خطأ أثناء الاتصال بخادم التمارين. حاول مرة أخرى.';
+        renderExerciseGrid();
+      });
+  }
+
+  function runSearch(rawQuery) {
+    var query = String(rawQuery || '').trim();
+    if (!query) {
+      exitSearchToGroup();
+      return;
+    }
+
+    if (!api || typeof api.searchByName !== 'function') {
+      state.loading = false;
+      state.error = 'خدمة البحث غير متاحة حالياً.';
+      renderExerciseGrid();
+      return;
+    }
+
+    cancelActiveExploreFetch();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    activeFetchController = controller;
+
+    state.isSearchMode = true;
+    state.searchQuery = query;
+    state.loading = true;
+    state.error = null;
+    renderMusclePicker();
+    renderExerciseGrid();
+
+    api.searchByName(query, {
+      signal: controller ? controller.signal : undefined,
+      limit: DEFAULT_LIMIT
+    })
+      .then(function (results) {
+        if (controller && controller !== activeFetchController) return;
+        activeFetchController = null;
+        state.exercises = (Array.isArray(results) ? results : [])
+          .map(normalizeExerciseObject)
+          .filter(Boolean);
+        state.loading = false;
+        state.error = null;
+        renderExerciseGrid();
+      })
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        if (controller && controller !== activeFetchController) return;
+        activeFetchController = null;
+        state.loading = false;
+        state.exercises = [];
+        state.error = (err && err.userMessage) || 'تعذر تنفيذ البحث حالياً. تأكد من الاتصال وحاول مجدداً.';
+        renderExerciseGrid();
+      });
+  }
+
+  function selectMuscleGroup(groupId) {
+    window.clearTimeout(searchDebounceTimer);
+    if (dom.searchInput.value) {
+      dom.searchInput.value = '';
+    }
+    dom.searchClearBtn.hidden = true;
+    state.searchQuery = '';
+    loadGroup(groupId);
+  }
+
+  function exitSearchToGroup() {
+    window.clearTimeout(searchDebounceTimer);
+    dom.searchInput.value = '';
+    dom.searchClearBtn.hidden = true;
+    state.searchQuery = '';
+    state.isSearchMode = false;
+    loadGroup(state.selectedGroupId);
+  }
+
+  /* ---------------- Planner View ---------------- */
+
+  function updatePlannerSummaryAndCounts() {
+    if (!planner) return;
+    var stats = planner.getStats();
+    updateWeekCountBadges();
+
+    if (dom.summaryTotalExercises) {
+      dom.summaryTotalExercises.textContent = String(stats.totalExercises || 0);
+    }
+    if (dom.summaryTotalSets) {
+      dom.summaryTotalSets.textContent = String(stats.totalSets || 0);
+    }
+    if (dom.summaryActiveDays) {
+      clearNode(dom.summaryActiveDays);
+      dom.summaryActiveDays.appendChild(document.createTextNode(String(stats.activeDays || 0)));
+      dom.summaryActiveDays.appendChild(el('span', { className: 'summary-denominator', text: ' / 7' }));
+    }
+
+    var dayStats = (stats.perDay && stats.perDay[state.selectedDayId]) || { count: 0, sets: 0 };
+    if (dom.selectedDayStats) {
+      dom.selectedDayStats.textContent =
+        formatExerciseCountAr(dayStats.count) + ' · ' + formatSetCountAr(dayStats.sets);
+    }
+
+    var chips = dom.dayPicker ? dom.dayPicker.querySelectorAll('.day-chip') : [];
+    for (var i = 0; i < chips.length; i += 1) {
+      var chip = chips[i];
+      var dId = chip.dataset.dayId;
+      var info = (stats.perDay && stats.perDay[dId]) || { count: 0, sets: 0 };
+      var meta = chip.querySelector('.day-chip-meta');
+      if (meta) {
+        clearNode(meta);
+        if (info.count > 0) {
+          meta.appendChild(el('span', { className: 'day-dot', 'aria-hidden': 'true' }));
+          meta.appendChild(el('span', { className: 'day-chip-count', text: String(info.count) }));
+        } else {
+          meta.appendChild(el('span', { text: '—' }));
+        }
+      }
+    }
+  }
+
+  function renderDayPicker() {
+    clearNode(dom.dayPicker);
+    var stats = planner ? planner.getStats() : { perDay: {} };
+
+    for (var i = 0; i < state.days.length; i += 1) {
+      var day = state.days[i];
+      var isActive = day.id === state.selectedDayId;
+      var isToday = day.id === state.todayDayId;
+      var info = (stats.perDay && stats.perDay[day.id]) || { count: 0, sets: 0 };
+
+      var meta = el('span', { className: 'day-chip-meta' });
+      if (info.count > 0) {
+        meta.appendChild(el('span', { className: 'day-dot', 'aria-hidden': 'true' }));
+        meta.appendChild(el('span', { className: 'day-chip-count', text: String(info.count) }));
+      } else {
+        meta.appendChild(el('span', { text: '—' }));
+      }
+
+      var chip = el('button', {
+        type: 'button',
+        className: isActive ? 'day-chip is-active' : 'day-chip',
+        role: 'tab',
+        'aria-selected': isActive ? 'true' : 'false',
+        'aria-label': day.labelAr + (isToday ? ' (اليوم)' : '') + ' — ' + formatExerciseCountAr(info.count),
+        dataset: { dayId: day.id },
+        onClick: (function (did) {
+          return function () {
+            state.selectedDayId = did;
+            state.confirmClearDay = false;
+            renderPlanner();
+          };
+        })(day.id)
+      }, [
+        el('span', { className: 'day-chip-name', text: day.labelAr }),
+        meta,
+        isToday ? el('span', { className: 'day-today-line', 'aria-hidden': 'true' }) : null
+      ]);
+
+      dom.dayPicker.appendChild(chip);
+    }
+  }
+
+  function buildPlannerRow(entry, index, totalCount) {
+    var exerciseObj = normalizeExerciseObject(entry);
+    var thumb = el('button', {
+      type: 'button',
+      className: 'planner-thumb',
+      'aria-label': 'عرض تفاصيل تمرين ' + entry.name,
+      onClick: function () {
+        openExerciseModal(exerciseObj, false);
+      }
+    });
+    populateGifContainer(thumb, entry.gifUrl, entry.name, true);
+
+    var metaRow = el('div', { className: 'planner-row-meta' });
+    if (entry.equipments && entry.equipments.length > 0) {
+      metaRow.appendChild(el('span', {
+        className: 'tag tag-equipment ltr-text',
+        text: formatEnglishTerm(entry.equipments[0]),
+        title: translateEquipmentLabel(entry.equipments[0])
+      }));
+    }
+    if (entry.targetMuscles && entry.targetMuscles.length > 0) {
+      metaRow.appendChild(el('span', {
+        className: 'tag tag-muted',
+        text: translateMuscleLabel(entry.targetMuscles[0])
+      }));
+    }
+
+    var titleBtn = el('button', {
+      type: 'button',
+      className: 'planner-row-title-btn',
+      dir: 'ltr',
+      text: entry.name,
+      onClick: function () {
+        openExerciseModal(exerciseObj, false);
+      }
+    });
+
+    /* Sets Stepper */
+    var setsInput = el('input', {
+      type: 'number',
+      className: 'stepper-input tabular-nums',
+      min: '1',
+      max: '99',
+      value: String(entry.sets),
+      inputmode: 'numeric',
+      'aria-label': 'عدد المجموعات لتمرين ' + entry.name
+    });
+
+    function commitSets(nextVal, keepDom) {
+      var parsed = parseInt(nextVal, 10);
+      if (isNaN(parsed) || parsed < 1) parsed = 1;
+      if (parsed > 99) parsed = 99;
+      setsInput.value = String(parsed);
+      if (keepDom) {
+        suppressDayListRerender = true;
+      }
+      planner.updateEntry(state.selectedDayId, entry.entryId, { sets: parsed });
+      suppressDayListRerender = false;
+    }
+
+    var decBtn = el('button', {
+      type: 'button',
+      className: 'stepper-btn',
+      'aria-label': 'إنقاص المجموعات',
+      onClick: function () {
+        commitSets((parseInt(setsInput.value, 10) || entry.sets) - 1, true);
+      }
+    }, svgIcon('minus', 15));
+
+    var incBtn = el('button', {
+      type: 'button',
+      className: 'stepper-btn',
+      'aria-label': 'زيادة المجموعات',
+      onClick: function () {
+        commitSets((parseInt(setsInput.value, 10) || entry.sets) + 1, true);
+      }
+    }, svgIcon('plus', 15));
+
+    setsInput.addEventListener('change', function () {
+      commitSets(setsInput.value, true);
+    });
+
+    /* Reps Input */
+    var repsInput = el('input', {
+      type: 'text',
+      className: 'text-input reps-inline-input tabular-nums',
+      dir: 'ltr',
+      maxlength: '24',
+      value: String(entry.reps || '10'),
+      placeholder: '10',
+      'aria-label': 'عدد التكرارات لتمرين ' + entry.name
+    });
+
+    repsInput.addEventListener('change', function () {
+      var clean = repsInput.value.trim() || '10';
+      repsInput.value = clean;
+      suppressDayListRerender = true;
+      planner.updateEntry(state.selectedDayId, entry.entryId, { reps: clean });
+      suppressDayListRerender = false;
+    });
+
+    /* Move to Another Day Select */
+    var moveSelect = el('select', {
+      className: 'select-input move-select',
+      'aria-label': 'نقل تمرين ' + entry.name + ' إلى يوم آخر'
+    });
+    moveSelect.appendChild(el('option', { value: '', text: 'نقل إلى...' }));
+    for (var d = 0; d < state.days.length; d += 1) {
+      var targetDay = state.days[d];
+      if (targetDay.id === state.selectedDayId) continue;
+      moveSelect.appendChild(el('option', { value: targetDay.id, text: targetDay.labelAr }));
+    }
+    moveSelect.addEventListener('change', function () {
+      var toDayId = moveSelect.value;
+      if (!toDayId) return;
+      var toDay = getDayById(toDayId);
+      if (planner.moveEntry(state.selectedDayId, toDayId, entry.entryId)) {
+        showToast('تم نقل التمرين إلى ' + (toDay ? toDay.labelAr : ''), true);
+      }
+    });
+
+    var moveUpBtn = el('button', {
+      type: 'button',
+      className: 'icon-btn row-icon-btn',
+      'aria-label': 'تحريك للأعلى',
+      title: 'تحريك للأعلى',
+      disabled: index === 0,
+      onClick: function () {
+        planner.reorderEntry(state.selectedDayId, entry.entryId, -1);
+      }
+    }, svgIcon('arrowUp', 16));
+
+    var moveDownBtn = el('button', {
+      type: 'button',
+      className: 'icon-btn row-icon-btn',
+      'aria-label': 'تحريك للأسفل',
+      title: 'تحريك للأسفل',
+      disabled: index === totalCount - 1,
+      onClick: function () {
+        planner.reorderEntry(state.selectedDayId, entry.entryId, 1);
+      }
+    }, svgIcon('arrowDown', 16));
+
+    var removeBtn = el('button', {
+      type: 'button',
+      className: 'icon-btn row-icon-btn row-remove-btn',
+      'aria-label': 'إزالة تمرين ' + entry.name,
+      title: 'إزالة',
+      onClick: function () {
+        if (planner.removeEntry(state.selectedDayId, entry.entryId)) {
+          showToast('تمت إزالة التمرين من اليوم', true);
+        }
+      }
+    }, svgIcon('trash', 16));
+
+    return el('article', {
+      className: 'planner-row',
+      dataset: { entryId: entry.entryId }
+    }, [
+      el('div', { className: 'planner-row-top' }, [
+        thumb,
+        el('div', { className: 'planner-row-info' }, [titleBtn, metaRow])
+      ]),
+      el('div', { className: 'planner-row-controls' }, [
+        el('div', { className: 'planner-inputs' }, [
+          el('div', { className: 'inline-field' }, [
+            el('span', { className: 'inline-field-label', text: 'المجموعات' }),
+            el('div', { className: 'stepper' }, [decBtn, setsInput, incBtn])
+          ]),
+          el('div', { className: 'inline-field' }, [
+            el('span', { className: 'inline-field-label', text: 'التكرارات' }),
+            repsInput
+          ])
+        ]),
+        el('div', { className: 'planner-actions' }, [
+          moveSelect,
+          moveUpBtn,
+          moveDownBtn,
+          removeBtn
+        ])
+      ])
+    ]);
+  }
+
+  function renderPlannerDayView() {
+    var currentDay = getDayById(state.selectedDayId);
+    var entries = planner ? planner.getDay(state.selectedDayId) : [];
+
+    renderDayPicker();
+
+    if (dom.selectedDayTitle && currentDay) {
+      dom.selectedDayTitle.textContent = currentDay.labelAr;
+    }
+    if (dom.selectedDayTodayTag) {
+      dom.selectedDayTodayTag.hidden = state.selectedDayId !== state.todayDayId;
+    }
+
+    if (dom.clearDayBtn) {
+      dom.clearDayBtn.hidden = entries.length === 0;
+    }
+
+    if (dom.clearDayConfirm) {
+      dom.clearDayConfirm.hidden = !state.confirmClearDay || entries.length === 0;
+      if (currentDay && dom.clearDayConfirmText) {
+        dom.clearDayConfirmText.textContent =
+          'هل تريد مسح جميع تمارين يوم ' + currentDay.labelAr + ' (' + formatExerciseCountAr(entries.length) + ')؟';
+      }
+    }
+
+    if (!entries.length) {
+      clearNode(dom.dayExercisesList);
+      dom.dayExercisesList.hidden = true;
+      clearNode(dom.plannerEmptyState);
+      dom.plannerEmptyState.hidden = false;
+
+      dom.plannerEmptyState.appendChild(
+        el('div', { className: 'state-icon' }, svgIcon('calendar', 22))
+      );
+      dom.plannerEmptyState.appendChild(
+        el('h3', {
+          className: 'state-title',
+          text: 'لا توجد تمارين في يوم ' + (currentDay ? currentDay.labelAr : '')
+        })
+      );
+      dom.plannerEmptyState.appendChild(
+        el('p', {
+          className: 'state-text',
+          text: 'تصفح التمارين حسب العضلة أو بالبحث، ثم أضف ما يناسبك مع تحديد المجموعات والتكرارات.'
+        })
+      );
+      dom.plannerEmptyState.appendChild(
+        el('div', { className: 'state-actions' }, [
+          el('button', {
+            type: 'button',
+            className: 'btn btn-primary',
+            onClick: function () {
+              setView('explore');
+            }
+          }, [svgIcon('search', 16), el('span', { text: 'تصفح التمارين' })])
+        ])
+      );
+      return;
+    }
+
+    dom.plannerEmptyState.hidden = true;
+    dom.dayExercisesList.hidden = false;
+    clearNode(dom.dayExercisesList);
+
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < entries.length; i += 1) {
+      frag.appendChild(buildPlannerRow(entries[i], i, entries.length));
+    }
+    dom.dayExercisesList.appendChild(frag);
+  }
+
+  function renderPlannerWeekOverview() {
+    clearNode(dom.plannerWeekView);
+    var all = planner ? planner.getAll() : {};
+    var stats = planner ? planner.getStats() : { perDay: {} };
+
+    for (var i = 0; i < state.days.length; i += 1) {
+      var day = state.days[i];
+      var isToday = day.id === state.todayDayId;
+      var entries = Array.isArray(all[day.id]) ? all[day.id] : [];
+      var info = (stats.perDay && stats.perDay[day.id]) || { count: 0, sets: 0 };
+
+      var body;
+      if (entries.length === 0) {
+        body = el('p', { className: 'overview-empty-text', text: 'يوم راحة — لا توجد تمارين' });
+      } else {
+        var list = el('ul', { className: 'overview-exercise-list' });
+        var visible = entries.slice(0, 4);
+        for (var j = 0; j < visible.length; j += 1) {
+          var item = visible[j];
+          list.appendChild(el('li', { className: 'overview-exercise-item' }, [
+            el('span', { className: 'overview-exercise-name', dir: 'ltr', text: item.name }),
+            el('span', {
+              className: 'overview-exercise-prescription',
+              dir: 'ltr',
+              text: item.sets + ' × ' + item.reps
+            })
+          ]));
+        }
+        body = el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, [
+          list,
+          entries.length > 4
+            ? el('span', {
+                className: 'overview-more tabular-nums',
+                text: '+ ' + (entries.length - 4) + ' تمارين أخرى'
+              })
+            : null
+        ]);
+      }
+
+      var card = el('button', {
+        type: 'button',
+        className: isToday ? 'overview-day-card is-today' : 'overview-day-card',
+        onClick: (function (did) {
+          return function () {
+            state.selectedDayId = did;
+            state.plannerMode = 'day';
+            state.confirmClearDay = false;
+            renderPlanner();
+          };
+        })(day.id)
+      }, [
+        el('div', { className: 'overview-day-head' }, [
+          el('span', { className: 'overview-day-title' }, [
+            el('span', { text: day.labelAr }),
+            isToday ? el('span', { className: 'today-tag', text: 'اليوم' }) : null
+          ]),
+          el('span', {
+            className: info.count > 0 ? 'overview-day-stats has-items' : 'overview-day-stats',
+            text: info.count > 0
+              ? info.count + ' · ' + formatSetCountAr(info.sets)
+              : 'فارغ'
+          })
+        ]),
+        body
+      ]);
+
+      dom.plannerWeekView.appendChild(card);
+    }
+  }
+
+  function renderPlanner() {
+    if (!planner) {
+      dom.plannerEmptyState.hidden = false;
+      clearNode(dom.plannerEmptyState);
+      dom.plannerEmptyState.appendChild(
+        el('h3', { className: 'state-title', text: 'المخطط الأسبوعي غير متاح' })
+      );
+      return;
+    }
+
+    dom.storageBanner.hidden = planner.isPersisted();
+
+    var isWeek = state.plannerMode === 'week';
+    dom.plannerModeToggle.setAttribute('aria-pressed', isWeek ? 'true' : 'false');
+    dom.plannerModeLabel.textContent = isWeek ? 'عرض اليوم المحدد' : 'عرض الأسبوع كاملاً';
+
+    dom.plannerDayView.hidden = isWeek;
+    dom.plannerWeekView.hidden = !isWeek;
+
+    updatePlannerSummaryAndCounts();
+
+    if (isWeek) {
+      renderPlannerWeekOverview();
+    } else {
+      renderPlannerDayView();
+    }
+  }
+
+  /* ---------------- Exercise Detail Modal ---------------- */
+
+  function renderModalScheduledInfo(exerciseId) {
+    var sched = getScheduledDaysLabel(exerciseId);
+    if (sched.count === 0) {
+      dom.modalScheduledInfo.hidden = true;
+      clearNode(dom.modalScheduledInfo);
+      return;
+    }
+    dom.modalScheduledInfo.hidden = false;
+    clearNode(dom.modalScheduledInfo);
+    dom.modalScheduledInfo.appendChild(svgIcon('check', 14));
+    dom.modalScheduledInfo.appendChild(
+      el('span', { text: 'مضاف إلى أسبوعك: ' + sched.text })
+    );
+  }
+
+  function renderModalDayPicker() {
+    clearNode(dom.modalDayPicker);
+    for (var i = 0; i < state.days.length; i += 1) {
+      var day = state.days[i];
+      var isSelected = day.id === state.modalSelectedDayId;
+      dom.modalDayPicker.appendChild(el('button', {
+        type: 'button',
+        className: isSelected ? 'modal-day-chip is-selected' : 'modal-day-chip',
+        role: 'radio',
+        'aria-checked': isSelected ? 'true' : 'false',
+        text: day.shortAr || day.labelAr,
+        title: day.labelAr,
+        onClick: (function (did) {
+          return function () {
+            state.modalSelectedDayId = did;
+            renderModalDayPicker();
+          };
+        })(day.id)
+      }));
+    }
+  }
+
+  function renderModalInstructions(instructions) {
+    clearNode(dom.modalInstructions);
+    if (!Array.isArray(instructions) || instructions.length === 0) {
+      dom.modalInstructions.appendChild(el('p', {
+        className: 'instructions-empty',
+        text: 'لا تتوفر خطوات تفصيلية لهذا التمرين حالياً. يمكنك متابعة العرض المتحرك أعلاه لملاحظة الحركة الصحيحة.'
+      }));
+      return;
+    }
+
+    var ol = el('ol', { className: 'instructions-list', dir: 'ltr' });
+    for (var i = 0; i < instructions.length; i += 1) {
+      var step = String(instructions[i] || '').trim();
+      if (!step) continue;
+      ol.appendChild(el('li', { text: step }));
+    }
+
+    if (!ol.children.length) {
+      dom.modalInstructions.appendChild(el('p', {
+        className: 'instructions-empty',
+        text: 'لا تتوفر خطوات تفصيلية لهذا التمرين حالياً.'
+      }));
+      return;
+    }
+
+    dom.modalInstructions.appendChild(ol);
+  }
+
+  function renderModalDetails(exercise) {
+    clearNode(dom.modalDetailsList);
+
+    var targetVal = exercise.targetMuscles.length
+      ? el('dd', {}, exercise.targetMuscles.map(function (m) {
+          return el('span', { className: 'detail-primary-text' }, [
+            el('span', { text: translateMuscleLabel(m) }),
+            ' ',
+            el('span', { className: 'detail-en-sub ltr-text', text: '(' + formatEnglishTerm(m) + ')' })
+          ]);
+        }))
+      : el('dd', { text: 'غير محدد' });
+
+    dom.modalDetailsList.appendChild(el('div', { className: 'detail-row' }, [
+      el('dt', { text: 'العضلة المستهدفة' }),
+      targetVal
+    ]));
+
+    var equipVal = exercise.equipments.length
+      ? el('dd', {}, exercise.equipments.map(function (eq) {
+          return el('span', { className: 'detail-primary-text' }, [
+            el('span', { text: translateEquipmentLabel(eq) }),
+            ' ',
+            el('span', { className: 'detail-en-sub ltr-text', text: '(' + formatEnglishTerm(eq) + ')' })
+          ]);
+        }))
+      : el('dd', { text: 'بدون معدات محددة' });
+
+    dom.modalDetailsList.appendChild(el('div', { className: 'detail-row' }, [
+      el('dt', { text: 'الأداة / المعدات' }),
+      equipVal
+    ]));
+
+    if (exercise.secondaryMuscles.length > 0) {
+      dom.modalDetailsList.appendChild(el('div', { className: 'detail-row detail-row-full' }, [
+        el('dt', { text: 'العضلات المساعدة' }),
+        el('dd', {}, exercise.secondaryMuscles.map(function (m) {
+          return el('span', {
+            className: 'tag tag-muted ltr-text',
+            text: formatEnglishTerm(m),
+            title: translateMuscleLabel(m)
+          });
+        }))
+      ]));
+    }
+  }
+
+  function openExerciseModal(rawExercise, focusAddForm) {
+    var exercise = normalizeExerciseObject(rawExercise);
+    if (!exercise) return;
+
+    if (modalFetchController) {
+      modalFetchController.abort();
+      modalFetchController = null;
+    }
+
+    state.lastFocusedElement = document.activeElement;
+    state.activeModalExercise = exercise;
+    state.modalSelectedDayId = state.selectedDayId || state.todayDayId;
+    state.modalSets = 3;
+    state.modalReps = '10';
+
+    dom.modalEyebrow.textContent = focusAddForm ? 'إضافة إلى جدولك الأسبوعي' : 'تفاصيل التمرين';
+    dom.modalExerciseTitle.textContent = exercise.name;
+    populateGifContainer(dom.modalGifStage, exercise.gifUrl, exercise.name, false);
+    renderModalScheduledInfo(exercise.id);
+    renderModalDetails(exercise);
+    renderModalDayPicker();
+    renderModalInstructions(exercise.instructions);
+
+    dom.modalSetsInput.value = '3';
+    dom.modalRepsInput.value = '10';
+    dom.modalAddFeedback.hidden = true;
+    dom.modalAddFeedback.textContent = '';
+
+    dom.exerciseModal.hidden = false;
+    document.body.classList.add('modal-open');
+    dom.modalBody.scrollTop = 0;
+
+    if (focusAddForm) {
+      window.requestAnimationFrame(function () {
+        dom.modalAddSection.scrollIntoView({ block: 'start', behavior: 'auto' });
+        dom.modalAddSubmit.focus();
+      });
+    } else {
+      dom.modalCloseBtn.focus();
+    }
+
+    /* Enrich instructions if opened from older/incomplete planner entry */
+    if ((!exercise.instructions || exercise.instructions.length === 0) && api && typeof api.fetchById === 'function' && exercise.id) {
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      modalFetchController = controller;
+      api.fetchById(exercise.id, { signal: controller ? controller.signal : undefined })
+        .then(function (full) {
+          if (!full || !state.activeModalExercise || state.activeModalExercise.id !== exercise.id) return;
+          if (controller && controller !== modalFetchController) return;
+          modalFetchController = null;
+          var normalized = normalizeExerciseObject(full);
+          if (normalized && normalized.instructions.length > 0) {
+            state.activeModalExercise = normalized;
+            renderModalDetails(normalized);
+            renderModalInstructions(normalized.instructions);
+          }
+        })
+        .catch(function () {
+          /* Silent enrichment fallback */
+        });
+    }
+  }
+
+  function closeExerciseModal() {
+    if (dom.exerciseModal.hidden) return;
+    if (modalFetchController) {
+      modalFetchController.abort();
+      modalFetchController = null;
+    }
+    dom.exerciseModal.hidden = true;
+    document.body.classList.remove('modal-open');
+    state.activeModalExercise = null;
+
+    if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
+      state.lastFocusedElement.focus();
+      state.lastFocusedElement = null;
+    }
+  }
+
+  function handleModalFocusTrap(ev) {
+    if (dom.exerciseModal.hidden || ev.key !== 'Tab') return;
+    var focusable = dom.modalSheet.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    if (!focusable.length) return;
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (ev.shiftKey && document.activeElement === first) {
+      ev.preventDefault();
+      last.focus();
+    } else if (!ev.shiftKey && document.activeElement === last) {
+      ev.preventDefault();
+      first.focus();
+    }
+  }
+
+  /* ---------------- Event Wiring ---------------- */
+
+  function bindEvents() {
+    dom.brandBtn.addEventListener('click', function () {
+      setView('explore');
+    });
+
+    var viewNavs = [
+      dom.navDesktopExplore,
+      dom.navDesktopPlanner,
+      dom.navMobileExplore,
+      dom.navMobilePlanner
+    ];
+    for (var i = 0; i < viewNavs.length; i += 1) {
+      if (!viewNavs[i]) continue;
+      viewNavs[i].addEventListener('click', function (ev) {
+        var targetView = ev.currentTarget.dataset.view;
+        setView(targetView);
+      });
+    }
+
+    /* Search Events */
+    dom.searchInput.addEventListener('input', function () {
+      var val = dom.searchInput.value;
+      dom.searchClearBtn.hidden = !val.length;
+      window.clearTimeout(searchDebounceTimer);
+
+      if (!val.trim()) {
+        if (state.isSearchMode) {
+          searchDebounceTimer = window.setTimeout(function () {
+            exitSearchToGroup();
+          }, 180);
+        }
+        return;
+      }
+
+      searchDebounceTimer = window.setTimeout(function () {
+        runSearch(val);
+      }, SEARCH_DEBOUNCE_MS);
+    });
+
+    dom.searchForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      window.clearTimeout(searchDebounceTimer);
+      var val = dom.searchInput.value.trim();
+      if (!val) {
+        exitSearchToGroup();
+        return;
+      }
+      runSearch(val);
+    });
+
+    dom.searchClearBtn.addEventListener('click', function () {
+      exitSearchToGroup();
+      dom.searchInput.focus();
+    });
+
+    /* Planner Controls */
+    dom.plannerModeToggle.addEventListener('click', function () {
+      state.plannerMode = state.plannerMode === 'day' ? 'week' : 'day';
+      state.confirmClearDay = false;
+      renderPlanner();
+    });
+
+    dom.clearDayBtn.addEventListener('click', function () {
+      state.confirmClearDay = !state.confirmClearDay;
+      renderPlannerDayView();
+      if (state.confirmClearDay) {
+        dom.clearDayConfirmBtn.focus();
+      }
+    });
+
+    dom.clearDayCancelBtn.addEventListener('click', function () {
+      state.confirmClearDay = false;
+      renderPlannerDayView();
+      dom.clearDayBtn.focus();
+    });
+
+    dom.clearDayConfirmBtn.addEventListener('click', function () {
+      var day = getDayById(state.selectedDayId);
+      state.confirmClearDay = false;
+      if (planner && planner.clearDay(state.selectedDayId)) {
+        showToast('تم مسح تمارين يوم ' + (day ? day.labelAr : ''), true);
+      }
+    });
+
+    /* Modal Events */
+    dom.modalCloseBtn.addEventListener('click', closeExerciseModal);
+    dom.modalBackdrop.addEventListener('click', closeExerciseModal);
+
+    dom.modalSetsDec.addEventListener('click', function () {
+      var current = parseInt(dom.modalSetsInput.value, 10) || 3;
+      var next = Math.max(1, current - 1);
+      dom.modalSetsInput.value = String(next);
+      state.modalSets = next;
+    });
+
+    dom.modalSetsInc.addEventListener('click', function () {
+      var current = parseInt(dom.modalSetsInput.value, 10) || 3;
+      var next = Math.min(20, current + 1);
+      dom.modalSetsInput.value = String(next);
+      state.modalSets = next;
+    });
+
+    dom.modalSetsInput.addEventListener('change', function () {
+      var parsed = parseInt(dom.modalSetsInput.value, 10);
+      if (isNaN(parsed) || parsed < 1) parsed = 1;
+      if (parsed > 20) parsed = 20;
+      dom.modalSetsInput.value = String(parsed);
+      state.modalSets = parsed;
+    });
+
+    dom.modalAddForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!planner || !state.activeModalExercise) return;
+
+      var setsVal = parseInt(dom.modalSetsInput.value, 10);
+      if (isNaN(setsVal) || setsVal < 1) setsVal = 1;
+      if (setsVal > 20) setsVal = 20;
+      dom.modalSetsInput.value = String(setsVal);
+
+      var repsVal = dom.modalRepsInput.value.trim() || '10';
+      dom.modalRepsInput.value = repsVal;
+
+      var targetDay = getDayById(state.modalSelectedDayId);
+      planner.addExercise(state.modalSelectedDayId, state.activeModalExercise, {
+        sets: setsVal,
+        reps: repsVal
+      });
+
+      var msg = 'تمت الإضافة إلى ' + (targetDay ? targetDay.labelAr : 'الجدول');
+      dom.modalAddFeedback.textContent = msg + ' (' + setsVal + ' × ' + repsVal + ')';
+      dom.modalAddFeedback.hidden = false;
+      window.clearTimeout(feedbackTimer);
+      feedbackTimer = window.setTimeout(function () {
+        dom.modalAddFeedback.hidden = true;
+      }, 3200);
+
+      showToast(msg, false);
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && !dom.exerciseModal.hidden) {
+        ev.preventDefault();
+        closeExerciseModal();
+        return;
+      }
+      handleModalFocusTrap(ev);
+    });
+  }
+
+  function cacheDom() {
+    dom.brandBtn = document.getElementById('brand-btn');
+    dom.viewExplore = document.getElementById('view-explore');
+    dom.viewPlanner = document.getElementById('view-planner');
+
+    dom.navDesktopExplore = document.getElementById('nav-desktop-explore');
+    dom.navDesktopPlanner = document.getElementById('nav-desktop-planner');
+    dom.navMobileExplore = document.getElementById('nav-mobile-explore');
+    dom.navMobilePlanner = document.getElementById('nav-mobile-planner');
+    dom.desktopWeekCount = document.getElementById('desktop-week-count');
+    dom.mobileWeekCount = document.getElementById('mobile-week-count');
+
+    dom.searchForm = document.getElementById('search-form');
+    dom.searchInput = document.getElementById('search-input');
+    dom.searchClearBtn = document.getElementById('search-clear-btn');
+    dom.musclePicker = document.getElementById('muscle-picker');
+    dom.exploreStatus = document.getElementById('explore-status');
+    dom.exerciseGrid = document.getElementById('exercise-grid');
+    dom.exploreState = document.getElementById('explore-state');
+
+    dom.plannerModeToggle = document.getElementById('planner-mode-toggle');
+    dom.plannerModeLabel = document.getElementById('planner-mode-label');
+    dom.storageBanner = document.getElementById('storage-banner');
+    dom.summaryTotalExercises = document.getElementById('summary-total-exercises');
+    dom.summaryTotalSets = document.getElementById('summary-total-sets');
+    dom.summaryActiveDays = document.getElementById('summary-active-days');
+
+    dom.plannerDayView = document.getElementById('planner-day-view');
+    dom.plannerWeekView = document.getElementById('planner-week-view');
+    dom.dayPicker = document.getElementById('day-picker');
+    dom.selectedDayTitle = document.getElementById('selected-day-title');
+    dom.selectedDayTodayTag = document.getElementById('selected-day-today-tag');
+    dom.selectedDayStats = document.getElementById('selected-day-stats');
+    dom.clearDayBtn = document.getElementById('clear-day-btn');
+    dom.clearDayConfirm = document.getElementById('clear-day-confirm');
+    dom.clearDayConfirmText = document.getElementById('clear-day-confirm-text');
+    dom.clearDayConfirmBtn = document.getElementById('clear-day-confirm-btn');
+    dom.clearDayCancelBtn = document.getElementById('clear-day-cancel-btn');
+    dom.dayExercisesList = document.getElementById('day-exercises-list');
+    dom.plannerEmptyState = document.getElementById('planner-empty-state');
+
+    dom.exerciseModal = document.getElementById('exercise-modal');
+    dom.modalBackdrop = document.getElementById('modal-backdrop');
+    dom.modalSheet = document.getElementById('modal-sheet');
+    dom.modalEyebrow = document.getElementById('modal-eyebrow');
+    dom.modalCloseBtn = document.getElementById('modal-close-btn');
+    dom.modalBody = document.getElementById('modal-body');
+    dom.modalGifStage = document.getElementById('modal-gif-stage');
+    dom.modalExerciseTitle = document.getElementById('modal-exercise-title');
+    dom.modalScheduledInfo = document.getElementById('modal-scheduled-info');
+    dom.modalDetailsList = document.getElementById('modal-details-list');
+    dom.modalAddSection = document.getElementById('modal-add-section');
+    dom.modalAddForm = document.getElementById('modal-add-form');
+    dom.modalDayPicker = document.getElementById('modal-day-picker');
+    dom.modalSetsDec = document.getElementById('modal-sets-dec');
+    dom.modalSetsInput = document.getElementById('modal-sets-input');
+    dom.modalSetsInc = document.getElementById('modal-sets-inc');
+    dom.modalRepsInput = document.getElementById('modal-reps-input');
+    dom.modalAddSubmit = document.getElementById('modal-add-submit');
+    dom.modalAddFeedback = document.getElementById('modal-add-feedback');
+    dom.modalInstructions = document.getElementById('modal-instructions');
+
+    dom.toastRegion = document.getElementById('toast-region');
+  }
+
+  function handlePlannerChange() {
+    updateWeekCountBadges();
+    refreshExploreCardBadges();
+
+    if (state.activeModalExercise) {
+      renderModalScheduledInfo(state.activeModalExercise.id);
+    }
+
+    if (state.activeView === 'planner') {
+      if (suppressDayListRerender) {
+        updatePlannerSummaryAndCounts();
+      } else {
+        renderPlanner();
+      }
+    }
+  }
+
+  function init() {
+    cacheDom();
+    api = window.ExerciseAPI || null;
+    planner = window.WeekPlanner || null;
+
+    if (planner && typeof planner.getDays === 'function') {
+      state.days = planner.getDays();
+      state.todayDayId = planner.getTodayDayId();
+      state.selectedDayId = state.todayDayId;
+      state.modalSelectedDayId = state.todayDayId;
+      unsubscribePlanner = planner.subscribe(handlePlannerChange);
+    }
+
+    if (api && typeof api.getMuscleGroups === 'function') {
+      state.groups = api.getMuscleGroups();
+      if (state.groups.length > 0) {
+        var hasChest = false;
+        for (var i = 0; i < state.groups.length; i += 1) {
+          if (state.groups[i].id === 'chest') {
+            hasChest = true;
+            break;
+          }
+        }
+        state.selectedGroupId = hasChest ? 'chest' : state.groups[0].id;
+      }
+    }
+
+    bindEvents();
+    updateWeekCountBadges();
+    renderMusclePicker();
+
+    if (api) {
+      loadGroup(state.selectedGroupId);
+    } else {
+      renderExploreState(
+        'error',
+        'تعذر تحميل وحدة التمارين',
+        'تأكد من وجود ملف js/api.js ثم أعد تحميل الصفحة.',
+        []
+      );
+    }
+
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('beforeunload', function () {
+        if (typeof unsubscribePlanner === 'function') {
+          unsubscribePlanner();
+        }
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

@@ -634,6 +634,209 @@
     );
   }
 
+  // Curated beginner-friendly basics only. The full ExerciseDB catalogue is
+  // intentionally not exposed: most people should see familiar movements
+  // they can set up and perform without advanced technique. Each tuple is
+  // [exerciseId, name, equipment, targetMuscle]. GIFs use ExerciseDB media;
+  // instructions are enriched by ID when the detail modal opens.
+  var CURATED_EXERCISES = {
+    gym: {
+      chest: [
+        ["DOoWcnA", "Machine Chest Press", "machine", "pectorals"],
+        ["SpYC0Kp", "Dumbbell Bench Press", "dumbbell", "pectorals"],
+        ["EIeI8Vf", "Barbell Bench Press", "barbell", "pectorals"],
+        ["ns0SIbU", "Dumbbell Incline Bench Press", "dumbbell", "pectorals"],
+        ["o17Jfkt", "Machine Incline Chest Press", "machine", "pectorals"],
+        ["v3xmPAR", "Machine Seated Fly", "machine", "pectorals"],
+        ["0CXGHya", "Cable Crossover", "cable", "pectorals"],
+        ["yz9nUhF", "Dumbbell Fly", "dumbbell", "pectorals"],
+        ["trqKQv2", "Smith Bench Press", "smith machine", "pectorals"],
+        ["I4hDWkc", "Push-Up", "bodyweight", "pectorals"],
+        ["B1EVP9F", "Incline Push-Up", "bodyweight", "pectorals"],
+        ["PAgTVaK", "Assisted Chest Dip (Kneeling)", "leverage machine", "pectorals"]
+      ],
+      back: [
+        ["RVwzP10", "Cable Lat Pulldown", "cable", "latissimus dorsi"],
+        ["7F1DVzn", "Machine Front Pulldown", "machine", "upper back"],
+        ["fUBheHs", "Cable Seated Row", "cable", "upper back"],
+        ["7I6LNUG", "Machine Seated Row", "machine", "upper back"],
+        ["v2DfH14", "Single-Arm Dumbbell Bent-Over Row", "dumbbell", "upper back"],
+        ["aaXr7ld", "Machine T Bar Row", "machine", "upper back"],
+        ["kiJ4Z2K", "Assisted Pull-Up", "leverage machine", "latissimus dorsi"],
+        ["x69MAlq", "Cable Straight Arm Pulldown", "cable", "upper back"],
+        ["myfUsKf", "Machine Seated Reverse Fly", "machine", "upper back"],
+        ["EAs3xL9", "Dumbbell Reverse Fly", "dumbbell", "upper back"],
+        ["bZGHsAZ", "Inverted Row", "bodyweight", "upper back"],
+        ["zhMwOwE", "Hyperextension", "bodyweight", "spine"],
+        ["rUXfn3R", "Machine Back Extension", "machine", "spine"]
+      ],
+      legs: [
+        ["10Z2DXU", "Sled 45° Leg Press", "machine", "glutes"],
+        ["yn8yg1r", "Dumbbell Goblet Squat", "dumbbell", "glutes"],
+        ["qXTaZnJ", "Barbell Full Squat", "barbell", "glutes"],
+        ["my33uHU", "Machine Leg Extension", "machine", "quadriceps"],
+        ["Zg3XY7P", "Machine Seated Leg Curl", "machine", "hamstrings"],
+        ["17lJ1kr", "Machine Lying Leg Curl", "machine", "hamstrings"],
+        ["rR0LJzx", "Dumbbell Romanian Deadlift", "dumbbell", "hamstrings"],
+        ["qKBpF7I", "Barbell Glute Bridge", "barbell", "glutes"],
+        ["RRWFUcw", "Dumbbell Lunge", "dumbbell", "glutes"],
+        ["aXtJhlg", "Dumbbell Step-Up", "dumbbell", "glutes"],
+        ["CHpahtl", "Machine Seated Hip Abduction", "machine", "abductors"],
+        ["oHsrypV", "Machine Seated Hip Adduction", "machine", "adductors"],
+        ["HEJ6DIX", "Cable Kickback", "cable", "glutes"],
+        ["ykUOVze", "Machine Standing Calf Raise", "machine", "calves"]
+      ],
+      shoulders: [
+        ["znQUdHY", "Dumbbell Seated Shoulder Press", "dumbbell", "deltoids"],
+        ["67n3r98", "Machine Shoulder Press", "machine", "deltoids"],
+        ["PzQanLE", "Cable Shoulder Press", "cable", "deltoids"],
+        ["kTbSH9h", "Barbell Seated Overhead Press", "barbell", "deltoids"],
+        ["DsgkuIt", "Dumbbell Lateral Raise", "dumbbell", "deltoids"],
+        ["goJ6ezq", "Cable Lateral Raise", "cable", "deltoids"],
+        ["dRTfGZT", "Machine Lateral Raise", "machine", "deltoids"],
+        ["myfUsKf", "Machine Seated Reverse Fly", "machine", "deltoids"],
+        ["EAs3xL9", "Dumbbell Reverse Fly", "dumbbell", "deltoids"],
+        ["3eGE2JC", "Dumbbell Front Raise", "dumbbell", "deltoids"],
+        ["NJzBsGJ", "Dumbbell Shrug", "dumbbell", "traps"],
+        ["dG7tG5y", "Barbell Shrug", "barbell", "traps"]
+      ],
+      arms: [
+        ["NbVPDMW", "Dumbbell Biceps Curl", "dumbbell", "biceps"],
+        ["25GPyDY", "Barbell Curl", "barbell", "biceps"],
+        ["6TG6x2w", "EZ-Bar Curl", "ez barbell", "biceps"],
+        ["G08RZcQ", "Cable Curl", "cable", "biceps"],
+        ["2NpxjC1", "Dumbbell Hammer Curl", "dumbbell", "biceps"],
+        ["ye84CTU", "Machine Preacher Curl", "machine", "biceps"],
+        ["gAwDzB3", "Cable Triceps Pushdown (V-Bar)", "cable", "triceps"],
+        ["2IxROQ1", "Cable Overhead Triceps Extension (Rope Attachment)", "cable", "triceps"],
+        ["Ser9eQp", "Machine Triceps Extension", "machine", "triceps"],
+        ["J6Dx1Mu", "Barbell Close-Grip Bench Press", "barbell", "triceps"],
+        ["RrLske5", "Bench Dip (Knees Bent)", "bodyweight", "triceps"],
+        ["x6KpKpq", "Close-Grip Push-Up", "bodyweight", "triceps"],
+        ["82LxxkW", "Barbell Wrist Curl", "barbell", "forearms"],
+        ["0IgNjSM", "Dumbbell Standing Reverse Curl", "dumbbell", "forearms"]
+      ],
+      abs: [
+        ["TFqbd8t", "Crunch", "bodyweight", "abdominals"],
+        ["nCU1Ekp", "Reverse Crunch", "bodyweight", "abdominals"],
+        ["1ZFqTDN", "Bicycle Crunch", "bodyweight", "abdominals"],
+        ["2gPfomN", "3/4 Sit-Up", "bodyweight", "abdominals"],
+        ["iny3m5y", "Dead Bug", "bodyweight", "abdominals"],
+        ["5VXmnV5", "Incline Side Plank", "bodyweight", "abdominals"],
+        ["h1ezqSu", "Kneeling Plank Tap Shoulder", "bodyweight", "abdominals"],
+        ["9IxJdtC", "Lying Leg-Hip Raise", "bodyweight", "abdominals"],
+        ["03lzqwk", "Assisted Hanging Knee Raise", "machine", "abdominals"],
+        ["XVDdcoj", "Russian Twist", "bodyweight", "abdominals"],
+        ["RJgzwny", "Mountain Climber", "bodyweight", "abdominals"],
+        ["BMMolZ3", "Tuck Crunch", "bodyweight", "abdominals"]
+      ]
+    },
+    home: {
+      chest: [
+        ["NCmbLCw", "Wall Push-Up", "bodyweight", "pectorals"],
+        ["ZOuKWir", "Kneeling Push-Up", "bodyweight", "pectorals"],
+        ["B1EVP9F", "Incline Push-Up", "bodyweight", "pectorals"],
+        ["I4hDWkc", "Push-Up", "bodyweight", "pectorals"],
+        ["JmMVpR3", "Wide Hand Push-Up", "bodyweight", "pectorals"],
+        ["x6KpKpq", "Close-Grip Push-Up", "bodyweight", "pectorals"]
+      ],
+      back: [
+        ["VPPtusI", "Inverted Row (Bent Knees)", "bodyweight", "upper back"],
+        ["bZGHsAZ", "Inverted Row", "bodyweight", "upper back"],
+        ["wd4ds3s", "Bodyweight Standing Row", "bodyweight", "upper back"],
+        ["3xK09Sk", "Bodyweight Squatting Row", "bodyweight", "upper back"],
+        ["zhMwOwE", "Hyperextension", "bodyweight", "spine"]
+      ],
+      legs: [
+        ["6YUfHPL", "Bodyweight Squat", "bodyweight", "quadriceps"],
+        ["u0cNiij", "Glute Bridge", "bodyweight", "glutes"],
+        ["kMzUs9Y", "Forward Lunge", "bodyweight", "glutes"],
+        ["IZVHb27", "Walking Lunge", "bodyweight", "glutes"],
+        ["9E25EOx", "Split Squats", "bodyweight", "quadriceps"],
+        ["7WaDzyL", "Side Hip Abduction", "bodyweight", "abductors"],
+        ["c8f5cSY", "Side-Lying Hip Adduction", "bodyweight", "adductors"],
+        ["bJYHBIN", "Bodyweight Standing Calf Raise", "bodyweight", "calves"],
+        ["6HmFgmx", "Standing Calf Raise (On A Staircase)", "bodyweight", "calves"]
+      ],
+      shoulders: [
+        ["NCmbLCw", "Wall Push-Up", "bodyweight", "deltoids"],
+        ["B1EVP9F", "Incline Push-Up", "bodyweight", "deltoids"],
+        ["I4hDWkc", "Push-Up", "bodyweight", "deltoids"],
+        ["i5cEhka", "Decline Push-Up", "bodyweight", "deltoids"],
+        ["yRpV5TC", "Shoulder Tap", "bodyweight", "deltoids"],
+        ["h1ezqSu", "Kneeling Plank Tap Shoulder", "bodyweight", "deltoids"]
+      ],
+      arms: [
+        ["ZOuKWir", "Kneeling Push-Up", "bodyweight", "triceps"],
+        ["x6KpKpq", "Close-Grip Push-Up", "bodyweight", "triceps"],
+        ["soIB2rj", "Diamond Push-Up", "bodyweight", "triceps"],
+        ["RrLske5", "Bench Dip (Knees Bent)", "bodyweight", "triceps"],
+        ["9RT8oQW", "Bench Dip On Floor", "bodyweight", "triceps"],
+        ["s0HKO2I", "Bodyweight Kneeling Triceps Extension", "bodyweight", "triceps"]
+      ],
+      abs: [
+        ["TFqbd8t", "Crunch", "bodyweight", "abdominals"],
+        ["nCU1Ekp", "Reverse Crunch", "bodyweight", "abdominals"],
+        ["1ZFqTDN", "Bicycle Crunch", "bodyweight", "abdominals"],
+        ["2gPfomN", "3/4 Sit-Up", "bodyweight", "abdominals"],
+        ["iny3m5y", "Dead Bug", "bodyweight", "abdominals"],
+        ["5VXmnV5", "Incline Side Plank", "bodyweight", "abdominals"],
+        ["h1ezqSu", "Kneeling Plank Tap Shoulder", "bodyweight", "abdominals"],
+        ["9IxJdtC", "Lying Leg-Hip Raise", "bodyweight", "abdominals"],
+        ["XVDdcoj", "Russian Twist", "bodyweight", "abdominals"],
+        ["RJgzwny", "Mountain Climber", "bodyweight", "abdominals"],
+        ["BMMolZ3", "Tuck Crunch", "bodyweight", "abdominals"]
+      ]
+    }
+  };
+
+  function curatedExercise(group, tuple) {
+    return {
+      id: tuple[0],
+      name: tuple[1],
+      gifUrl: 'https://static.exercisedb.dev/media/' + tuple[0] + '.gif',
+      targetMuscles: [tuple[3]],
+      bodyParts: [group.bodyPart],
+      equipments: [tuple[2]],
+      secondaryMuscles: [],
+      instructions: []
+    };
+  }
+
+  function getCuratedGroup(groupId, mode) {
+    var key = normalizeWhitespace(groupId).toLowerCase();
+    var group = Object.prototype.hasOwnProperty.call(GROUP_BY_ID, key) ? GROUP_BY_ID[key] : null;
+    if (!group) return null;
+    var source = CURATED_EXERCISES[mode === 'home' ? 'home' : 'gym'][group.id] || [];
+    var list = [];
+    for (var i = 0; i < source.length; i += 1) {
+      var exercise = curatedExercise(group, source[i]);
+      list.push(exercise);
+      cacheExercise(exercise);
+    }
+    return { group: group, items: list };
+  }
+
+  function equipmentMatches(exercise, equipment) {
+    if (!equipment) return true;
+    var wanted = normalizeWhitespace(equipment).toLowerCase();
+    for (var i = 0; i < exercise.equipments.length; i += 1) {
+      var value = normalizeWhitespace(exercise.equipments[i]).toLowerCase();
+      if (value === wanted) return true;
+      if (wanted === 'machine' && /(^|\s)machine$/.test(value)) return true;
+      if (wanted === 'barbell' && /(^|\s)barbell$/.test(value)) return true;
+      if (wanted === 'bodyweight' && (value === 'body weight' || value === 'bodyweight')) return true;
+    }
+    return false;
+  }
+
+  function unknownGroupError(groupId) {
+    return createUserError(
+      'Unknown muscle group: ' + groupId,
+      'مجموعة العضلات المطلوبة غير معروفة.'
+    );
+  }
+
   function fetchTargetViaPath(target, apiLimit, signal) {
     var url = BASE_URL + '/exercises/target/' + encodeURIComponent(target) + '?limit=' + encodeURIComponent(String(apiLimit));
     return requestJson(url, { signal: signal, allow404: true });
@@ -649,55 +852,27 @@
     return requestJson(url, { signal: signal, allow404: true });
   }
 
+
   function fetchByTarget(target, options) {
     var opts = options || {};
     var normalizedTarget = normalizeWhitespace(target).toLowerCase();
-    if (!normalizedTarget) {
-      return Promise.resolve([]);
-    }
-
     var limit = normalizeLimit(opts.limit, DEFAULT_LIMIT);
-    var cacheKey = normalizedTarget + ':' + limit;
-    if (!opts.force && Object.prototype.hasOwnProperty.call(targetCache, cacheKey)) {
-      return Promise.resolve(cloneExerciseList(targetCache[cacheKey]));
-    }
-
-    var apiLimit = Math.min(limit, MAX_API_LIMIT);
-    var primary = targetRouteMode === 'muscles'
-      ? fetchTargetViaQuery(normalizedTarget, apiLimit, opts.signal)
-      : fetchTargetViaPath(normalizedTarget, apiLimit, opts.signal);
-
-    return primary.then(function (result) {
-      if (!result.ok && result.routeMissing && targetRouteMode !== 'muscles') {
-        return fetchTargetViaQuery(normalizedTarget, apiLimit, opts.signal).then(function (fallbackRes) {
-          if (fallbackRes.ok) {
-            targetRouteMode = 'muscles';
+    var matches = [];
+    var seen = Object.create(null);
+    var modes = opts.mode === 'home' ? ['home'] : ['gym'];
+    for (var m = 0; m < modes.length; m += 1) {
+      for (var g = 0; g < MUSCLE_GROUPS.length; g += 1) {
+        var curated = getCuratedGroup(MUSCLE_GROUPS[g].id, modes[m]);
+        for (var i = 0; i < curated.items.length; i += 1) {
+          var item = curated.items[i];
+          if (item.targetMuscles[0].toLowerCase() === normalizedTarget && !seen[item.id]) {
+            seen[item.id] = true;
+            matches.push(item);
           }
-          return fallbackRes;
-        });
-      }
-      return result;
-    }).then(function (finalResult) {
-      if (!finalResult.ok) {
-        if (finalResult.status === 404 && !finalResult.routeMissing) {
-          targetCache[cacheKey] = [];
-          return [];
         }
-        throw buildHttpError(finalResult.status);
       }
-
-      var rawArray = extractArrayPayload(finalResult.data);
-      if (!rawArray) {
-        throw createUserError(
-          'Unexpected response shape for target endpoint',
-          'استجابة غير متوقعة من خادم التمارين. حاول مرة أخرى.'
-        );
-      }
-
-      var list = normalizeExerciseList(rawArray);
-      targetCache[cacheKey] = list;
-      return cloneExerciseList(list.slice(0, limit));
-    });
+    }
+    return Promise.resolve(cloneExerciseList(matches.slice(0, limit)));
   }
 
   function interleaveLists(lists, limit) {
@@ -784,116 +959,24 @@
     });
   }
 
+
   function fetchByGroup(groupId, options) {
     var opts = options || {};
-    var key = normalizeWhitespace(groupId).toLowerCase();
-    var group = Object.prototype.hasOwnProperty.call(GROUP_BY_ID, key) ? GROUP_BY_ID[key] : null;
-    if (!group) {
-      return Promise.reject(
-        createUserError(
-          'Unknown muscle group: ' + groupId,
-          'مجموعة العضلات المطلوبة غير معروفة.'
-        )
-      );
-    }
-
+    var curated = getCuratedGroup(groupId, 'gym');
+    if (!curated) return Promise.reject(unknownGroupError(groupId));
     var limit = normalizeLimit(opts.limit, DEFAULT_LIMIT);
-    var cacheKey = group.id + ':' + limit;
-    if (!opts.force && Object.prototype.hasOwnProperty.call(groupCache, cacheKey)) {
-      return Promise.resolve(cloneExerciseList(groupCache[cacheKey]));
-    }
-
-    var targets = group.targets;
-    var perTargetLimit = targets.length === 1
-      ? limit
-      : Math.min(MAX_API_LIMIT, Math.max(8, Math.ceil((limit * 1.2) / targets.length) + 4));
-
-    return runWithConcurrency(targets, GROUP_CONCURRENCY, function (target) {
-      return fetchByTarget(target, {
-        limit: perTargetLimit,
-        signal: opts.signal,
-        force: opts.force
-      });
-    }).then(function (settled) {
-      var successfulLists = [];
-      var errors = [];
-
-      for (var i = 0; i < settled.length; i += 1) {
-        if (!settled[i]) {
-          continue;
-        }
-        if (settled[i].status === 'fulfilled') {
-          successfulLists.push(settled[i].value);
-        } else {
-          errors.push(settled[i].reason);
-        }
-      }
-
-      if (successfulLists.length === 0) {
-        throw errors[0] || createUserError(
-          'Failed to load muscle group: ' + group.id,
-          'تعذر تحميل التمارين في الوقت الحالي. حاول مرة أخرى.'
-        );
-      }
-
-      var combined = interleaveLists(successfulLists, limit);
-      if (errors.length === 0) {
-        groupCache[cacheKey] = combined;
-      }
-      return cloneExerciseList(combined);
-    });
+    return Promise.resolve(cloneExerciseList(curated.items.slice(0, limit)));
   }
 
+  // Home mode: curated bodyweight basics only.
 
-  // Home mode: bodyweight-only exercises for a group, via the verified
-  // bodyParts + equipments=bodyweight filter on /exercises.
   function fetchHomeGroup(groupId, options) {
     var opts = options || {};
-    var key = normalizeWhitespace(groupId).toLowerCase();
-    var group = Object.prototype.hasOwnProperty.call(GROUP_BY_ID, key) ? GROUP_BY_ID[key] : null;
-    if (!group) {
-      return Promise.reject(
-        createUserError(
-          'Unknown muscle group: ' + groupId,
-          'مجموعة العضلات المطلوبة غير معروفة.'
-        )
-      );
-    }
-
+    var curated = getCuratedGroup(groupId, 'home');
+    if (!curated) return Promise.reject(unknownGroupError(groupId));
     var limit = normalizeLimit(opts.limit, DEFAULT_LIMIT);
-    var cacheKey = group.id + ':' + limit;
-    if (!opts.force && Object.prototype.hasOwnProperty.call(homeCache, cacheKey)) {
-      return Promise.resolve(cloneExerciseList(homeCache[cacheKey]));
-    }
-
-    var url =
-      BASE_URL +
-      '/exercises?bodyParts=' +
-      encodeURIComponent(group.bodyPart) +
-      '&equipments=bodyweight&limit=' +
-      encodeURIComponent(String(Math.min(limit, MAX_API_LIMIT)));
-
-    return requestJson(url, { signal: opts.signal, allow404: true }).then(function (result) {
-      if (!result.ok) {
-        if (result.status === 404) {
-          homeCache[cacheKey] = [];
-          return [];
-        }
-        throw buildHttpError(result.status);
-      }
-      var rawArray = extractArrayPayload(result.data);
-      if (!rawArray) {
-        throw createUserError(
-          'Unexpected response shape for home endpoint',
-          'استجابة غير متوقعة من خادم التمارين. حاول مرة أخرى.'
-        );
-      }
-      var list = normalizeExerciseList(rawArray).slice(0, limit);
-      homeCache[cacheKey] = list;
-      return cloneExerciseList(list);
-    });
+    return Promise.resolve(cloneExerciseList(curated.items.slice(0, limit)));
   }
-
 
   function extractTotal(payload, fallback) {
     if (payload && payload.meta && typeof payload.meta.total === 'number') {
@@ -906,84 +989,34 @@
   // group's targets on /exercises/muscles (offset advances per target);
   // home mode and equipment filters page /exercises by bodyParts.
   // Resolves { items, total, hasMore }.
+
   function fetchGroupPage(groupId, options) {
     var opts = options || {};
-    var key = normalizeWhitespace(groupId).toLowerCase();
-    var group = Object.prototype.hasOwnProperty.call(GROUP_BY_ID, key) ? GROUP_BY_ID[key] : null;
-    if (!group) {
-      return Promise.reject(createUserError(
-        'Unknown muscle group: ' + groupId,
-        'مجموعة العضلات المطلوبة غير معروفة.'
-      ));
-    }
+    var curated = getCuratedGroup(groupId, opts.mode);
+    if (!curated) return Promise.reject(unknownGroupError(groupId));
+    var equipment = opts.mode === 'home' ? '' : normalizeWhitespace(opts.equipment || '').toLowerCase();
+    var filtered = curated.items.filter(function (item) {
+      return equipmentMatches(item, equipment);
+    });
     var limit = Math.min(normalizeLimit(opts.limit, DEFAULT_LIMIT), MAX_API_LIMIT);
     var offset = Math.max(0, parseInt(opts.offset, 10) || 0);
-    var equipment = normalizeWhitespace(opts.equipment || '').toLowerCase();
-
-    if (opts.mode === 'home' || equipment) {
-      var eq = opts.mode === 'home' ? 'bodyweight' : equipment;
-      var url = BASE_URL + '/exercises?bodyParts=' + encodeURIComponent(group.bodyPart) +
-        '&equipments=' + encodeURIComponent(eq) +
-        '&limit=' + limit + '&offset=' + offset;
-      return requestJson(url, { signal: opts.signal, allow404: true }).then(function (result) {
-        if (!result.ok) {
-          if (result.status === 404) return { items: [], total: 0, hasMore: false };
-          throw buildHttpError(result.status);
-        }
-        var raw = extractArrayPayload(result.data) || [];
-        var items = normalizeExerciseList(raw);
-        var total = extractTotal(result.data, offset + items.length);
-        return { items: items, total: total, hasMore: offset + items.length < total };
-      });
-    }
-
-    var targets = group.targets;
-    return runWithConcurrency(targets, GROUP_CONCURRENCY, function (target) {
-      var tUrl = BASE_URL + '/exercises/muscles?targetMuscles=' + encodeURIComponent(target) +
-        '&limit=' + limit + '&offset=' + offset;
-      return requestJson(tUrl, { signal: opts.signal, allow404: true }).then(function (result) {
-        if (!result.ok) {
-          if (result.status === 404) return { items: [], total: 0 };
-          throw buildHttpError(result.status);
-        }
-        var raw = extractArrayPayload(result.data) || [];
-        return { items: normalizeExerciseList(raw), total: extractTotal(result.data, raw.length) };
-      });
-    }).then(function (settled) {
-      var lists = [];
-      var total = 0;
-      var errors = [];
-      for (var i = 0; i < settled.length; i += 1) {
-        if (!settled[i]) continue;
-        if (settled[i].status === 'fulfilled') {
-          lists.push(settled[i].value.items);
-          total += settled[i].value.total;
-        } else {
-          errors.push(settled[i].reason);
-        }
-      }
-      if (lists.length === 0 && errors.length) throw errors[0];
-      var items = interleaveLists(lists, limit);
-      return { items: items, total: total, hasMore: items.length >= limit && offset + limit < total };
+    var page = filtered.slice(offset, offset + limit);
+    return Promise.resolve({
+      items: cloneExerciseList(page),
+      total: filtered.length,
+      hasMore: offset + page.length < filtered.length
     });
   }
 
-  // Exercise counts per group for the category cards (limit=1 probes).
-  function fetchGroupCounts(mode, options) {
-    var opts = options || {};
-    var ids = Object.keys(GROUP_BY_ID);
-    return runWithConcurrency(ids, GROUP_CONCURRENCY, function (id) {
-      return fetchGroupPage(id, { mode: mode, limit: 1, offset: 0, signal: opts.signal })
-        .then(function (page) { return { id: id, total: page.total }; });
-    }).then(function (settled) {
-      var counts = {};
-      for (var i = 0; i < settled.length; i += 1) {
-        if (settled[i] && settled[i].status === 'fulfilled') {
-          counts[settled[i].value.id] = settled[i].value.total;
-        }
-      }
-      return counts;
-    });
+  // Curated counts per group for the category cards.
+
+  function fetchGroupCounts(mode) {
+    var counts = {};
+    for (var i = 0; i < MUSCLE_GROUPS.length; i += 1) {
+      var curated = getCuratedGroup(MUSCLE_GROUPS[i].id, mode);
+      counts[MUSCLE_GROUPS[i].id] = curated ? curated.items.length : 0;
+    }
+    return Promise.resolve(counts);
   }
 
   function searchViaNamePath(query, apiLimit, signal) {
@@ -1001,55 +1034,30 @@
     return requestJson(url, { signal: signal, allow404: true });
   }
 
+
   function searchByName(query, options) {
     var opts = options || {};
-    var trimmed = normalizeWhitespace(query);
-    if (!trimmed) {
-      return Promise.resolve([]);
-    }
-
+    var trimmed = normalizeWhitespace(query).toLowerCase();
+    if (!trimmed) return Promise.resolve([]);
+    var terms = trimmed.split(' ').filter(Boolean);
     var limit = normalizeLimit(opts.limit, DEFAULT_LIMIT);
-    var cacheKey = trimmed.toLowerCase() + ':' + limit;
-    if (!opts.force && Object.prototype.hasOwnProperty.call(searchCache, cacheKey)) {
-      return Promise.resolve(cloneExerciseList(searchCache[cacheKey]));
-    }
-
-    var apiLimit = Math.min(limit, MAX_API_LIMIT);
-    var primary = searchRouteMode === 'search'
-      ? searchViaSearchEndpoint(trimmed, apiLimit, opts.signal)
-      : searchViaNamePath(trimmed, apiLimit, opts.signal);
-
-    return primary.then(function (result) {
-      if (!result.ok && result.routeMissing && searchRouteMode !== 'search') {
-        return searchViaSearchEndpoint(trimmed, apiLimit, opts.signal).then(function (fallbackRes) {
-          if (fallbackRes.ok) {
-            searchRouteMode = 'search';
-          }
-          return fallbackRes;
+    var matches = [];
+    var seen = Object.create(null);
+    for (var g = 0; g < MUSCLE_GROUPS.length; g += 1) {
+      var curated = getCuratedGroup(MUSCLE_GROUPS[g].id, opts.mode);
+      for (var i = 0; i < curated.items.length; i += 1) {
+        var item = curated.items[i];
+        var haystack = (item.name + ' ' + item.equipments.join(' ') + ' ' + item.targetMuscles.join(' ')).toLowerCase();
+        var allTermsMatch = terms.every(function (term) {
+          return haystack.indexOf(term) !== -1;
         });
-      }
-      return result;
-    }).then(function (finalResult) {
-      if (!finalResult.ok) {
-        if (finalResult.status === 404) {
-          searchCache[cacheKey] = [];
-          return [];
+        if (allTermsMatch && !seen[item.id]) {
+          seen[item.id] = true;
+          matches.push(item);
         }
-        throw buildHttpError(finalResult.status);
       }
-
-      var rawArray = extractArrayPayload(finalResult.data);
-      if (!rawArray) {
-        throw createUserError(
-          'Unexpected response shape for search endpoint',
-          'استجابة غير متوقعة من خادم التمارين. حاول مرة أخرى.'
-        );
-      }
-
-      var list = normalizeExerciseList(rawArray).slice(0, limit);
-      searchCache[cacheKey] = list;
-      return cloneExerciseList(list);
-    });
+    }
+    return Promise.resolve(cloneExerciseList(matches.slice(0, limit)));
   }
 
   function fetchById(id, options) {

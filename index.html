@@ -14,10 +14,10 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/styles.css" />
-  <script src="js/api.js" defer></script>
-  <script src="js/planner.js" defer></script>
-  <script src="js/app.js" defer></script>
+  <link rel="stylesheet" href="css/styles.css?v=20261221-dashboard" />
+  <script src="js/api.js?v=20261221-dashboard" defer></script>
+  <script src="js/planner.js?v=20261221-dashboard" defer></script>
+  <script src="js/app.js?v=20261221-dashboard" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -88,14 +88,14 @@
         </div>
 
         <div class="stat-grid rise">
-          <button type="button" class="stat-card" id="stat-today-card">
-            <span class="stat-ring" id="stat-today-ring">1</span>
+          <button type="button" class="stat-card" id="stat-today-card" aria-label="تمرين اليوم — افتح جدول اليوم">
+            <span class="stat-ring" id="stat-today-ring">–</span>
             <span class="stat-card-text">
-              <span class="stat-card-title" id="stat-today-title">تمرين اليوم</span>
+              <span class="stat-card-title" id="stat-today-title">يوم راحة</span>
               <span class="stat-card-sub" id="stat-today-sub">—</span>
             </span>
           </button>
-          <button type="button" class="stat-card" id="stat-active-card">
+          <button type="button" class="stat-card" id="stat-active-card" aria-label="الأيام النشطة — افتح جدول الأسبوع">
             <span class="stat-big tabular-nums"><span id="stat-active-value">0</span><span class="stat-big-denom">/7</span></span>
             <span class="stat-card-text">
               <span class="stat-card-title">أيام نشطة</span>
@@ -104,9 +104,47 @@
           </button>
         </div>
 
-        <section class="activity-card rise" aria-label="نشاط الأسبوع">
-          <div class="activity-months" id="activity-months" dir="ltr"></div>
-          <div class="activity-next" id="activity-next"></div>
+        <section class="dashboard-panel rise" aria-label="نشاط الشهر وتكرارات الأسبوع والأرقام القياسية">
+          <div class="dashboard-columns">
+            <button type="button" class="dashboard-column dashboard-column-activity" id="dashboard-activity-card" aria-label="نشاط الشهر — افتح جدول الأسبوع">
+              <span class="dashboard-column-title">نشاط الشهر</span>
+              <span class="dashboard-column-meta" id="activity-month-label">—</span>
+              <span class="activity-grid" id="activity-grid" aria-hidden="true"></span>
+              <span class="dashboard-column-foot" id="activity-summary">—</span>
+            </button>
+
+            <button type="button" class="dashboard-column dashboard-column-reps" id="dashboard-reps-card" aria-label="تكرارات الأسبوع — افتح جدول الأسبوع">
+              <span class="dashboard-column-title">تكرارات الأسبوع</span>
+              <span class="dashboard-column-meta">مخططة</span>
+              <span class="dashboard-reps-number tabular-nums" id="weekly-reps-value">0</span>
+              <span class="dashboard-column-foot" id="weekly-reps-summary">أضف تمارين إلى جدولك</span>
+            </button>
+
+            <div class="dashboard-column dashboard-column-pr" aria-labelledby="pr-title">
+              <div class="dashboard-pr-head">
+                <h2 class="dashboard-column-title" id="pr-title">أرقامي القياسية</h2>
+                <span class="dashboard-column-meta" dir="ltr">PR</span>
+              </div>
+              <span class="dashboard-column-meta">بالكيلوغرام</span>
+              <div class="pr-list">
+                <label class="pr-row" for="pr-bench-input">
+                  <span>الصدر</span>
+                  <input id="pr-bench-input" class="pr-input tabular-nums" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="—" data-pr="bench" aria-label="الرقم القياسي لتمرين الصدر بالكيلوغرام" />
+                </label>
+                <label class="pr-row" for="pr-deadlift-input">
+                  <span>الديدليفت</span>
+                  <input id="pr-deadlift-input" class="pr-input tabular-nums" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="—" data-pr="deadlift" aria-label="الرقم القياسي للديدليفت بالكيلوغرام" />
+                </label>
+                <label class="pr-row" for="pr-squat-input">
+                  <span>السكوات</span>
+                  <input id="pr-squat-input" class="pr-input tabular-nums" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="—" data-pr="squat" aria-label="الرقم القياسي للسكوات بالكيلوغرام" />
+                </label>
+              </div>
+              <p class="dashboard-column-foot">اضغط الرقم لتعديله</p>
+            </div>
+          </div>
+
+          <button type="button" class="activity-next" id="activity-next" aria-label="التمرين القادم — افتح جدول الأسبوع"></button>
         </section>
 
         <div class="mode-toggle rise" role="tablist" aria-label="مكان التمرين">
@@ -394,8 +432,8 @@
 
         <section class="modal-section" aria-labelledby="modal-instructions-heading">
           <div class="section-heading-row">
-            <h3 id="modal-instructions-heading" class="modal-section-title">طريقة الأداء</h3>
-            <span class="section-helper" dir="ltr">Step-by-step</span>
+            <h3 id="modal-instructions-heading" class="modal-section-title">وصف التمرين</h3>
+            <span class="section-helper">بالعربية</span>
           </div>
           <div id="modal-instructions"></div>
         </section>

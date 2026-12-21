@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0B0B0D" />
+  <meta name="theme-color" content="#0A0A0A" />
   <title>تمريني — دليل التمارين ومخطط الأسبوع</title>
   <meta name="description" content="دليل تمارين رياضي هادئ وبسيط باللغة العربية مع عروض متحركة وخطوات تنفيذ ومخطط أسبوعي للتدريب محفوظ محلياً." />
 
@@ -87,15 +87,26 @@
           </div>
         </div>
 
-        <section class="week-progress rise" id="week-progress" aria-label="تقدم الأسبوع">
-          <div class="week-progress-head">
-            <span class="week-progress-label">تقدم الأسبوع</span>
-            <span class="week-progress-value tabular-nums" id="week-progress-value">0<span class="week-progress-denom">/7 أيام</span></span>
-          </div>
-          <div class="week-progress-track" aria-hidden="true">
-            <div class="week-progress-fill" id="week-progress-fill"></div>
-          </div>
-          <div class="week-progress-days" id="week-progress-days"></div>
+        <div class="stat-grid rise">
+          <button type="button" class="stat-card" id="stat-today-card">
+            <span class="stat-ring" id="stat-today-ring">1</span>
+            <span class="stat-card-text">
+              <span class="stat-card-title" id="stat-today-title">تمرين اليوم</span>
+              <span class="stat-card-sub" id="stat-today-sub">—</span>
+            </span>
+          </button>
+          <button type="button" class="stat-card" id="stat-active-card">
+            <span class="stat-big tabular-nums"><span id="stat-active-value">0</span><span class="stat-big-denom">/7</span></span>
+            <span class="stat-card-text">
+              <span class="stat-card-title">أيام نشطة</span>
+              <span class="stat-card-sub">هذا الأسبوع</span>
+            </span>
+          </button>
+        </div>
+
+        <section class="activity-card rise" aria-label="نشاط الأسبوع">
+          <div class="activity-months" id="activity-months" dir="ltr"></div>
+          <div class="activity-next" id="activity-next"></div>
         </section>
 
         <div class="mode-toggle rise" role="tablist" aria-label="مكان التمرين">

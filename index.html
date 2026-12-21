@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0E0E0F" />
+  <meta name="theme-color" content="#0B0B0D" />
   <title>تمريني — دليل التمارين ومخطط الأسبوع</title>
   <meta name="description" content="دليل تمارين رياضي هادئ وبسيط باللغة العربية مع عروض متحركة وخطوات تنفيذ ومخطط أسبوعي للتدريب محفوظ محلياً." />
 
@@ -80,11 +80,28 @@
     <!-- Explore View -->
     <section id="view-explore" class="view view-explore" aria-labelledby="explore-heading">
       <div class="container">
-        <div class="view-intro">
+        <div class="view-intro rise">
           <div class="view-intro-copy">
-            <h1 id="explore-heading" class="page-title">استكشف التمارين</h1>
-            <p class="page-subtitle">اختر مجموعة عضلية أو ابحث باسم التمرين بالإنجليزية لبناء جدولك الأسبوعي بهدوء ووضوح.</p>
+            <h1 id="explore-heading" class="page-title">تمريني</h1>
+            <p class="page-subtitle" id="explore-subtitle">اختر مجموعة عضلية أو ابحث باسم التمرين بالإنجليزية لبناء جدولك الأسبوعي.</p>
           </div>
+        </div>
+
+        <section class="week-progress rise" id="week-progress" aria-label="تقدم الأسبوع">
+          <div class="week-progress-head">
+            <span class="week-progress-label">تقدم الأسبوع</span>
+            <span class="week-progress-value tabular-nums" id="week-progress-value">0<span class="week-progress-denom">/7 أيام</span></span>
+          </div>
+          <div class="week-progress-track" aria-hidden="true">
+            <div class="week-progress-fill" id="week-progress-fill"></div>
+          </div>
+          <div class="week-progress-days" id="week-progress-days"></div>
+        </section>
+
+        <div class="mode-toggle rise" role="tablist" aria-label="مكان التمرين">
+          <span class="mode-toggle-thumb" id="mode-toggle-thumb" aria-hidden="true"></span>
+          <button type="button" class="mode-toggle-btn is-active" id="mode-gym-btn" role="tab" aria-selected="true">النادي</button>
+          <button type="button" class="mode-toggle-btn" id="mode-home-btn" role="tab" aria-selected="false">البيت</button>
         </div>
 
         <form id="search-form" class="search-bar" role="search" aria-label="البحث عن تمرين">

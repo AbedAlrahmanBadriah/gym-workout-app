@@ -135,6 +135,67 @@
     }
   }
 
+  /* ---------------- Motion helpers (mintday-inspired, calm) ----------------
+     Numbers tween from the value currently on screen to the new value, so
+     related figures move in sync and never contradict swapped content.
+     Everything collapses to an instant set under prefers-reduced-motion. */
+
+  function prefersReducedMotion() {
+    return Boolean(
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function tweenNumber(node, target, options) {
+    if (!node) return;
+    var opts = options || {};
+    var format = typeof opts.format === 'function'
+      ? opts.format
+      : function (value) { return String(Math.round(value)); };
+    var end = Number(target) || 0;
+    var start = typeof opts.from === 'number'
+      ? opts.from
+      : (typeof node._displayedValue === 'number' ? node._displayedValue : 0);
+    var apply = typeof opts.apply === 'function'
+      ? opts.apply
+      : function (value) { node.textContent = format(value); };
+
+    if (node._tweenFrame) {
+      window.cancelAnimationFrame(node._tweenFrame);
+      node._tweenFrame = null;
+    }
+
+    if (prefersReducedMotion() || typeof window.requestAnimationFrame !== 'function' || start === end) {
+      node._displayedValue = end;
+      apply(end);
+      return;
+    }
+
+    var duration = opts.duration || Math.min(700, Math.max(380, Math.abs(end - start) * 14));
+    var startTime = null;
+    node._displayedValue = start;
+    apply(start);
+
+    function step(now) {
+      if (startTime === null) startTime = now;
+      var progress = Math.min(1, (now - startTime) / duration);
+      // Soft ease-out: fast arrival, gentle settle, no overshoot on figures.
+      var eased = 1 - Math.pow(1 - progress, 4);
+      var value = start + (end - start) * eased;
+      node._displayedValue = value;
+      apply(value);
+      if (progress < 1) {
+        node._tweenFrame = window.requestAnimationFrame(step);
+      } else {
+        node._tweenFrame = null;
+        node._displayedValue = end;
+        apply(end);
+      }
+    }
+    node._tweenFrame = window.requestAnimationFrame(step);
+  }
+
   /* ---------------- Formatting Helpers ---------------- */
 
   function formatEnglishTerm(term) {
@@ -429,9 +490,28 @@
     if (!dom.prInputs) return;
     var records = loadPersonalRecords();
     for (var i = 0; i < dom.prInputs.length; i += 1) {
-      var key = dom.prInputs[i].dataset.pr;
-      if (document.activeElement !== dom.prInputs[i]) {
-        dom.prInputs[i].value = records[key] || '';
+      var input = dom.prInputs[i];
+      var key = input.dataset.pr;
+      if (document.activeElement === input) continue;
+      var value = Number(records[key]) || 0;
+      if (value > 0 && !input._prCounted) {
+        // Count up once on first show; after that the field is the user's.
+        input._prCounted = true;
+        (function (field) {
+          tweenNumber(field, value, {
+            from: 0,
+            apply: function (current) {
+              field.value = String(Math.round(current * 2) / 2);
+            }
+          });
+        })(input);
+      } else {
+        if (input._tweenFrame) {
+          window.cancelAnimationFrame(input._tweenFrame);
+          input._tweenFrame = null;
+        }
+        input._displayedValue = value;
+        input.value = records[key] || '';
       }
     }
   }
@@ -462,10 +542,19 @@
     var todayInfo = perDay[state.todayDayId] || { count: 0 };
 
     if (dom.statActiveValue) {
-      dom.statActiveValue.textContent = String(stats.activeDays || 0);
+      tweenNumber(dom.statActiveValue, stats.activeDays || 0);
     }
     if (dom.statTodayRing) {
-      dom.statTodayRing.textContent = todayInfo.count > 0 ? String(todayInfo.count) : '–';
+      if (todayInfo.count > 0) {
+        tweenNumber(dom.statTodayRing, todayInfo.count);
+      } else {
+        if (dom.statTodayRing._tweenFrame) {
+          window.cancelAnimationFrame(dom.statTodayRing._tweenFrame);
+          dom.statTodayRing._tweenFrame = null;
+        }
+        dom.statTodayRing._displayedValue = 0;
+        dom.statTodayRing.textContent = '–';
+      }
       dom.statTodayRing.classList.toggle('is-rest', todayInfo.count === 0);
     }
     if (dom.statTodayTitle) {
@@ -479,7 +568,7 @@
     }
 
     if (dom.weeklyRepsValue) {
-      dom.weeklyRepsValue.textContent = String(calculateWeeklyReps());
+      tweenNumber(dom.weeklyRepsValue, calculateWeeklyReps());
     }
     if (dom.weeklyRepsSummary) {
       dom.weeklyRepsSummary.textContent = stats.totalExercises > 0
@@ -504,15 +593,29 @@
       if (dom.activityMonthLabel) {
         dom.activityMonthLabel.textContent = MONTH_NAMES_AR[month] + ' ' + year;
       }
+      // Lit dots fill in sequence only when the pattern actually changes,
+      // so routine re-renders stay still.
+      var dotSignature = year + '-' + month + '-' +
+        Object.keys(scheduledDow).sort().join(',');
+      var animateDots = dom.activityGrid._dotSignature !== dotSignature &&
+        !prefersReducedMotion();
+      dom.activityGrid._dotSignature = dotSignature;
+      var litIndex = 0;
       for (var blank = 0; blank < firstDow; blank += 1) {
         dom.activityGrid.appendChild(el('span', { className: 'activity-dot is-blank' }));
       }
       for (var day = 1; day <= daysInMonth; day += 1) {
         var dow = new Date(year, month, day).getDay();
-        dom.activityGrid.appendChild(el('span', {
+        var dot = el('span', {
           className: 'activity-dot' + (scheduledDow[dow] ? ' is-on' : '') + (day === now.getDate() ? ' is-today' : ''),
           title: day + ' ' + MONTH_NAMES_AR[month]
-        }));
+        });
+        if (animateDots && scheduledDow[dow]) {
+          dot.classList.add('dot-fill');
+          dot.style.animationDelay = Math.min(litIndex, 24) * 22 + 'ms';
+          litIndex += 1;
+        }
+        dom.activityGrid.appendChild(dot);
       }
       if (dom.activitySummary) {
         var scheduledLabels = [];
@@ -598,6 +701,8 @@
     { id: 'bodyweight', labelAr: 'وزن الجسم' }
   ];
   var sheetFetchController = null;
+  var displayedCategoryCounts = {};
+  var displayedCategoryTotal = null;
 
   function renderCategoryGrid() {
     if (!dom.categoryGrid) return;
@@ -616,20 +721,23 @@
         arms: 'بايسبس وترايسبس',
         abs: 'ثبات وتحكم'
       };
+      var countNode = el('span', {
+        className: 'category-count tabular-nums',
+        text: typeof displayedCategoryCounts[group.id] === 'number'
+          ? String(displayedCategoryCounts[group.id])
+          : '–'
+      });
       var card = el('button', {
         type: 'button',
         className: 'category-card card-enter' + (i === 0 ? ' is-inverted' : ''),
         dataset: { groupId: group.id },
         'aria-label': group.labelAr + (typeof count === 'number' ? ' — ' + formatExerciseCountAr(count) : ''),
         onClick: (function (gid) {
-          return function () { openCategorySheet(gid); };
+          return function (ev) { openCategorySheet(gid, ev.currentTarget); };
         })(group.id)
       }, [
         el('span', { className: 'category-card-top' }, [
-          el('span', {
-            className: 'category-count tabular-nums',
-            text: typeof count === 'number' ? String(count) : '–'
-          }),
+          countNode,
           el('span', { className: 'category-arrow', 'aria-hidden': 'true', text: '›' })
         ]),
         el('span', { className: 'category-card-text' }, [
@@ -642,9 +750,29 @@
       ]);
       card.style.animationDelay = Math.min(i, 5) * 60 + 'ms';
       dom.categoryGrid.appendChild(card);
+      if (typeof count === 'number') {
+        // Tween from whatever this card showed last (0 first time, the
+        // other mode's count after a gym/home switch) in sync with total.
+        tweenNumber(countNode, count, {
+          from: typeof displayedCategoryCounts[group.id] === 'number'
+            ? displayedCategoryCounts[group.id]
+            : 0
+        });
+        displayedCategoryCounts[group.id] = count;
+      }
     }
     if (dom.categoryTotal) {
-      dom.categoryTotal.textContent = hasCounts ? formatBasicExerciseCountAr(totalAll) : '';
+      if (hasCounts) {
+        tweenNumber(dom.categoryTotal, totalAll, {
+          from: displayedCategoryTotal === null ? 0 : displayedCategoryTotal,
+          format: function (value) {
+            return formatBasicExerciseCountAr(Math.round(value));
+          }
+        });
+        displayedCategoryTotal = totalAll;
+      } else {
+        dom.categoryTotal.textContent = '';
+      }
     }
   }
 
@@ -723,7 +851,7 @@
       el('button', {
         type: 'button',
         className: 'sheet-add-btn' + (sched.count > 0 ? ' is-scheduled' : ''),
-        dataset: { role: 'sheet-add' },
+        dataset: { role: 'sheet-add', scheduled: sched.count > 0 ? '1' : '0' },
         'aria-label': 'إضافة تمرين ' + exercise.name + ' إلى الجدول الأسبوعي',
         onClick: function (ev) {
           ev.stopPropagation();
@@ -763,9 +891,20 @@
     if (dom.sheetTitle) dom.sheetTitle.textContent = group.labelAr;
     if (dom.sheetSubtitle) {
       var modeLabel = state.mode === 'home' ? 'البيت · بدون معدات' : 'النادي';
-      dom.sheetSubtitle.textContent = state.sheet.total > 0
-        ? formatBasicExerciseCountAr(state.sheet.total) + ' · ' + modeLabel
-        : modeLabel;
+      if (state.sheet.total > 0) {
+        tweenNumber(dom.sheetSubtitle, state.sheet.total, {
+          format: function (value) {
+            return formatBasicExerciseCountAr(Math.round(value)) + ' · ' + modeLabel;
+          }
+        });
+      } else {
+        if (dom.sheetSubtitle._tweenFrame) {
+          window.cancelAnimationFrame(dom.sheetSubtitle._tweenFrame);
+          dom.sheetSubtitle._tweenFrame = null;
+        }
+        dom.sheetSubtitle._displayedValue = 0;
+        dom.sheetSubtitle.textContent = modeLabel;
+      }
     }
   }
 
@@ -833,23 +972,99 @@
     });
   }
 
-  function openCategorySheet(groupId) {
+  /* Shared-element morph: the tapped category card grows into the sheet
+     (same position, fill and radius, soft ease-out with a slight settle),
+     and shrinks back into the card on close. Content fades in after the
+     surface has mostly arrived, so text never ghosts mid-morph. */
+  var sheetMorphTimer = null;
+
+  function sheetFinalTransform(sheet) {
+    // Desktop centres the sheet with left:50%, so rest needs -50% x.
+    return window.innerWidth >= 720
+      ? 'translate(' + (-sheet.offsetWidth / 2) + 'px, 0px) scale(1, 1)'
+      : 'translate(0px, 0px) scale(1, 1)';
+  }
+
+  function sheetCardTransform(sheet, cardRect) {
+    var width = sheet.offsetWidth || 1;
+    var height = sheet.offsetHeight || 1;
+    var finalTop = window.innerHeight - height;
+    var dx = cardRect.left - sheet.offsetLeft;
+    var dy = cardRect.top - finalTop;
+    var sx = Math.max(0.05, cardRect.width / width);
+    var sy = Math.max(0.05, cardRect.height / height);
+    return 'translate(' + dx + 'px, ' + dy + 'px) scale(' + sx + ', ' + sy + ')';
+  }
+
+  function clearSheetMorphStyles() {
+    if (!dom.categorySheet) return;
+    dom.categorySheet.style.transform = '';
+    dom.categorySheet.style.transformOrigin = '';
+    dom.categorySheet.style.transition = '';
+    dom.categorySheet.style.borderRadius = '';
+    dom.categorySheet.style.backgroundColor = '';
+    dom.categorySheet.classList.remove('is-morphing');
+  }
+
+  function openCategorySheet(groupId, sourceCard) {
     state.selectedGroupId = groupId;
     state.sheet.open = true;
     state.sheet.groupId = groupId;
     state.sheet.equipment = '';
     if (!dom.sheetWrap) return;
+    window.clearTimeout(sheetMorphTimer);
+
+    var cardRect = null;
+    var cardFill = '';
+    if (sourceCard && !prefersReducedMotion() && dom.categorySheet) {
+      cardRect = sourceCard.getBoundingClientRect();
+      if (cardRect.width < 10 || cardRect.height < 10) cardRect = null;
+      if (cardRect && window.getComputedStyle) {
+        cardFill = window.getComputedStyle(sourceCard).backgroundColor || '';
+      }
+    }
+
     dom.sheetWrap.hidden = false;
     document.body.classList.add('modal-open');
     renderSheetFilters();
     updateSheetHeader();
-    // Next frame so the slide-up transition runs
-    window.requestAnimationFrame(function () {
-      window.requestAnimationFrame(function () {
-        dom.sheetWrap.classList.add('is-open');
-      });
-    });
     loadSheetPage(true);
+
+    if (cardRect) {
+      var sheet = dom.categorySheet;
+      sheet.classList.add('is-morphing');
+      // Wait a frame so the first rows are in and the sheet has its real
+      // height before measuring; it sits below the fold until then.
+      window.requestAnimationFrame(function () {
+        if (!state.sheet.open) return;
+        sheet.style.transition = 'none';
+        sheet.style.transformOrigin = '0 0';
+        sheet.style.transform = sheetCardTransform(sheet, cardRect);
+        sheet.style.borderRadius = '24px';
+        if (cardFill) sheet.style.backgroundColor = cardFill;
+        // Force reflow so the morph start state is committed.
+        void sheet.offsetHeight;
+        sheet.style.transition =
+          'transform 0.58s cubic-bezier(0.22, 1.08, 0.36, 1), ' +
+          'border-radius 0.58s cubic-bezier(0.22, 1, 0.36, 1), ' +
+          'background-color 0.45s ease';
+        dom.sheetWrap.classList.add('is-open');
+        sheet.style.transform = sheetFinalTransform(sheet);
+        sheet.style.borderRadius = '28px 28px 0 0';
+        sheet.style.backgroundColor = '';
+        sheetMorphTimer = window.setTimeout(function () {
+          if (state.sheet.open) clearSheetMorphStyles();
+        }, 640);
+      });
+    } else {
+      clearSheetMorphStyles();
+      // Next frame so the slide-up transition runs
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+          if (state.sheet.open) dom.sheetWrap.classList.add('is-open');
+        });
+      });
+    }
     if (dom.categorySheet) dom.categorySheet.focus();
   }
 
@@ -861,11 +1076,51 @@
       sheetFetchController = null;
     }
     if (!dom.sheetWrap) return;
-    dom.sheetWrap.classList.remove('is-open');
+    window.clearTimeout(sheetMorphTimer);
     document.body.classList.remove('modal-open');
-    window.setTimeout(function () {
-      if (!state.sheet.open) dom.sheetWrap.hidden = true;
-    }, 450);
+
+    var sheet = dom.categorySheet;
+    var card = null;
+    if (sheet && dom.categoryGrid && !prefersReducedMotion()) {
+      card = dom.categoryGrid.querySelector(
+        '[data-group-id="' + state.sheet.groupId + '"]'
+      );
+    }
+    var cardRect = card ? card.getBoundingClientRect() : null;
+    var canMorphBack = Boolean(
+      sheet && cardRect && cardRect.width >= 10 &&
+      cardRect.bottom > 0 && cardRect.top < window.innerHeight
+    );
+
+    if (canMorphBack) {
+      var cardFill = window.getComputedStyle
+        ? window.getComputedStyle(card).backgroundColor
+        : '';
+      sheet.classList.add('is-morphing');
+      sheet.style.transition = 'none';
+      sheet.style.transformOrigin = '0 0';
+      sheet.style.transform = sheetFinalTransform(sheet);
+      void sheet.offsetHeight;
+      sheet.style.transition =
+        'transform 0.46s cubic-bezier(0.32, 0.72, 0.24, 1), ' +
+        'border-radius 0.46s ease, background-color 0.4s ease';
+      dom.sheetWrap.classList.remove('is-open');
+      sheet.style.transform = sheetCardTransform(sheet, cardRect);
+      sheet.style.borderRadius = '24px';
+      if (cardFill) sheet.style.backgroundColor = cardFill;
+      sheetMorphTimer = window.setTimeout(function () {
+        if (!state.sheet.open) {
+          dom.sheetWrap.hidden = true;
+          clearSheetMorphStyles();
+        }
+      }, 480);
+    } else {
+      clearSheetMorphStyles();
+      dom.sheetWrap.classList.remove('is-open');
+      sheetMorphTimer = window.setTimeout(function () {
+        if (!state.sheet.open) dom.sheetWrap.hidden = true;
+      }, 450);
+    }
   }
 
   function refreshSheetBadges() {
@@ -877,9 +1132,16 @@
       var sched = getScheduledDaysLabel(exId);
       var addBtn = rows[i].querySelector('[data-role="sheet-add"]');
       if (addBtn) {
+        var wasScheduled = addBtn.dataset.scheduled === '1';
+        addBtn.dataset.scheduled = sched.count > 0 ? '1' : '0';
         addBtn.classList.toggle('is-scheduled', sched.count > 0);
         clearNode(addBtn);
         addBtn.appendChild(svgIcon(sched.count > 0 ? 'check' : 'plus', 18));
+        if (sched.count > 0 && !wasScheduled) {
+          addBtn.classList.remove('badge-pop');
+          void addBtn.offsetWidth;
+          addBtn.classList.add('badge-pop');
+        }
       }
     }
   }
@@ -1034,7 +1296,7 @@
       className: sched.count > 0 ? 'quick-add-btn is-scheduled' : 'quick-add-btn',
       'aria-label': 'إضافة تمرين ' + exercise.name + ' إلى الجدول الأسبوعي',
       title: 'أضف إلى أسبوعي',
-      dataset: { role: 'quick-add' },
+      dataset: { role: 'quick-add', scheduled: sched.count > 0 ? '1' : '0' },
       onClick: function (ev) {
         ev.stopPropagation();
         openExerciseModal(exercise, true);
@@ -1151,9 +1413,16 @@
       }
 
       if (addBtn) {
+        var wasScheduledCard = addBtn.dataset.scheduled === '1';
+        addBtn.dataset.scheduled = sched.count > 0 ? '1' : '0';
         addBtn.classList.toggle('is-scheduled', sched.count > 0);
         clearNode(addBtn);
         addBtn.appendChild(svgIcon(sched.count > 0 ? 'check' : 'plus', 18));
+        if (sched.count > 0 && !wasScheduledCard) {
+          addBtn.classList.remove('badge-pop');
+          void addBtn.offsetWidth;
+          addBtn.classList.add('badge-pop');
+        }
       }
     }
   }
@@ -1912,12 +2181,22 @@
     });
     if (dom.prInputs) {
       dom.prInputs.forEach(function (input) {
-        input.addEventListener('change', function () {
+        function commitPr() {
+          if (input._tweenFrame) {
+            window.cancelAnimationFrame(input._tweenFrame);
+            input._tweenFrame = null;
+          }
+          input._prCounted = true;
           input.value = savePersonalRecord(input.dataset.pr, input.value);
-        });
-        input.addEventListener('blur', function () {
-          input.value = savePersonalRecord(input.dataset.pr, input.value);
-        });
+          input._displayedValue = Number(input.value) || 0;
+          if (input.value) {
+            input.classList.remove('pr-saved');
+            void input.offsetWidth;
+            input.classList.add('pr-saved');
+          }
+        }
+        input.addEventListener('change', commitPr);
+        input.addEventListener('blur', commitPr);
       });
     }
     if (dom.modeGymBtn) {
@@ -2048,6 +2327,23 @@
       });
 
       var msg = 'تمت الإضافة إلى ' + (targetDay ? targetDay.labelAr : 'الجدول');
+
+      // Payoff: the add button morphs into a checkmark, then settles back.
+      if (dom.modalAddSubmit && !dom.modalAddSubmit.classList.contains('is-added')) {
+        var submitBtn = dom.modalAddSubmit;
+        var originalContent = submitBtn.innerHTML;
+        submitBtn.classList.add('is-added');
+        submitBtn.disabled = true;
+        clearNode(submitBtn);
+        submitBtn.appendChild(svgIcon('check', 18));
+        submitBtn.appendChild(el('span', { text: 'تمت الإضافة' }));
+        window.setTimeout(function () {
+          submitBtn.classList.remove('is-added');
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalContent;
+        }, prefersReducedMotion() ? 900 : 1500);
+      }
+
       dom.modalAddFeedback.textContent = msg + ' (' + setsVal + ' × ' + repsVal + ')';
       dom.modalAddFeedback.hidden = false;
       window.clearTimeout(feedbackTimer);

@@ -2806,3 +2806,77 @@ button.dashboard-column:hover { opacity: 0.82; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   Mintday-inspired motion pass — shared-element morph, synced numbers,
+   sequential fill, one payoff. Monochrome, calm, daily-use speed.
+   ========================================================================== */
+
+/* Sheet content waits for the surface, then fades in: no ghosted text. */
+.sheet.is-morphing > * {
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+.sheet-wrap.is-open .sheet.is-morphing > * {
+  opacity: 1;
+  transition-delay: 0.2s;
+}
+
+/* Activity dots fill one after another when the pattern changes. */
+@keyframes dotFill {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.activity-dot.dot-fill {
+  animation: dotFill 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Add button payoff: morphs into a checkmark state, then settles back. */
+#modal-add-submit {
+  transition: transform var(--duration-fast) var(--ease-spring),
+    background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+#modal-add-submit.is-added {
+  background-color: var(--text-primary);
+  border-color: var(--text-primary);
+  color: #0A0A0A;
+  animation: addedPop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+#modal-add-submit.is-added svg {
+  animation: checkDraw 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes addedPop {
+  0% { transform: scale(0.96); }
+  55% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+@keyframes checkDraw {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Scheduled check pops once when an exercise joins the planner. */
+@keyframes badgePop {
+  0% { transform: scale(0.6); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.badge-pop { animation: badgePop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) both; }
+
+/* PR field gives a quiet confirmation pulse after saving. */
+@keyframes prSaved {
+  0% { border-color: var(--text-primary); transform: scale(1.06); }
+  100% { border-color: var(--border); transform: scale(1); }
+}
+.pr-input.pr-saved { animation: prSaved 0.5s ease both; }
+
+/* Numbers that tween should not jitter the layout. */
+.category-count,
+.dashboard-reps-number,
+.stat-big,
+#stat-today-ring,
+#sheet-subtitle {
+  font-variant-numeric: tabular-nums;
+}
+#modal-add-submit.is-added:disabled { opacity: 1; cursor: default; }

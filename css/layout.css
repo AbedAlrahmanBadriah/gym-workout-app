@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Tamrini — Editorial App Shell, Navigation & Responsive Grid Layouts
+   Tamrini — Mobile-First App Shell, Frosted Glass Dock & Responsive Grids
    ========================================================================== */
 
 .container {
@@ -9,15 +9,15 @@
   padding-inline: 16px;
 }
 
-/* Sticky Editorial Header */
+/* Sticky Frosted Top Bar */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 40;
   height: var(--header-height);
   background-color: var(--bg-header);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -36,11 +36,11 @@
   min-height: 44px;
   text-align: start;
   border-radius: var(--radius-sm);
-  transition: opacity var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-spring);
 }
 
-.brand:hover {
-  opacity: 0.88;
+.brand:active {
+  transform: scale(0.96);
 }
 
 .brand-mark {
@@ -49,22 +49,22 @@
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: 11px;
-  background-color: var(--accent-primary);
+  border-radius: 12px;
+  background: var(--accent-primary-grad);
   color: var(--ink-on-primary);
-  box-shadow: 0 3px 10px rgba(217, 83, 47, 0.25);
+  box-shadow: 0 5px 14px rgba(255, 87, 34, 0.30);
   flex-shrink: 0;
 }
 
 .brand-copy {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.12;
 }
 
 .brand-title {
-  font-size: 1.06rem;
-  font-weight: 700;
+  font-size: 1.08rem;
+  font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
 }
@@ -75,7 +75,7 @@
   margin-top: 2px;
 }
 
-/* Desktop Center Segmented Navigation */
+/* Desktop Floating Segmented Nav */
 .desktop-nav {
   display: none;
   align-items: center;
@@ -94,11 +94,16 @@
   padding-inline: 16px;
   border-radius: var(--radius-pill);
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-secondary);
-  transition: background-color var(--dur-fast) var(--ease-out),
+  transition: background-color var(--dur-base) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+.nav-pill:active {
+  transform: scale(0.96);
 }
 
 .nav-pill:hover {
@@ -108,7 +113,7 @@
 .nav-pill.is-active {
   background-color: var(--bg-surface);
   color: var(--ink-primary);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
 }
 
 .nav-pill.is-active .nav-pill-icon {
@@ -153,14 +158,14 @@
   justify-content: center;
   min-width: 40px;
   height: 40px;
-  padding-inline: 11px;
+  padding-inline: 12px;
   border-radius: var(--radius-pill);
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   color: var(--ink-primary);
   font-size: 0.82rem;
   font-weight: 700;
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-xs), var(--specular-top);
   transition: border-color var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-spring);
@@ -168,11 +173,11 @@
 
 .utility-btn:hover {
   border-color: var(--border-strong);
-  background-color: var(--bg-surface-hover);
+  transform: translateY(-1px);
 }
 
 .utility-btn:active {
-  transform: scale(0.94);
+  transform: scale(0.92);
 }
 
 .lang-btn {
@@ -190,7 +195,7 @@
   align-items: center;
   gap: 7px;
   height: 38px;
-  padding-inline: 12px;
+  padding-inline: 13px;
   border-radius: var(--radius-pill);
   background-color: var(--accent-success-soft);
   border: 1px solid var(--accent-success-border);
@@ -214,22 +219,24 @@
   border-radius: 50%;
   background-color: var(--accent-success);
   flex-shrink: 0;
+  box-shadow: 0 0 0 0 rgba(22, 163, 110, 0.45);
   animation: livePulse 2s ease-in-out infinite;
 }
 
 @keyframes livePulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.85); }
+  0% { box-shadow: 0 0 0 0 rgba(42, 209, 139, 0.5); }
+  70% { box-shadow: 0 0 0 8px rgba(42, 209, 139, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(42, 209, 139, 0); }
 }
 
-/* Main Content Area */
+/* Main Content */
 .app-main {
-  padding-top: 22px;
+  padding-top: 18px;
   padding-bottom: calc(var(--mobile-nav-clearance) + env(safe-area-inset-bottom, 0px));
 }
 
 body.has-mini-bar .app-main {
-  padding-bottom: calc(var(--mobile-nav-clearance) + 68px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--mobile-nav-clearance) + 70px + env(safe-area-inset-bottom, 0px));
 }
 
 body.in-workout .site-header,
@@ -239,7 +246,7 @@ body.in-workout .mobile-nav {
 
 body.in-workout .app-main {
   padding-top: 0;
-  padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
 }
 
 .view-header {
@@ -248,7 +255,7 @@ body.in-workout .app-main {
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .view-header-copy {
@@ -257,18 +264,18 @@ body.in-workout .app-main {
   gap: 4px;
 }
 
-/* Today Hub Responsive Grid */
-.today-grid {
+/* Today Widget Grid System */
+.today-hero-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 18px;
+  gap: 16px;
 }
 
-.today-secondary-grid {
+.widgets-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 18px;
-  margin-top: 18px;
+  gap: 16px;
+  margin-top: 16px;
 }
 
 /* Exercise Explorer Layout */
@@ -277,14 +284,6 @@ body.in-workout .app-main {
   flex-direction: column;
   gap: 14px;
   margin-bottom: 20px;
-}
-
-.explorer-top-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .exercise-grid {
@@ -313,21 +312,24 @@ body.in-workout .app-main {
   gap: 16px;
 }
 
-/* Floating Mobile Bottom Pill Nav */
+/* Frosted Glass Mobile Floating Bottom Dock */
 .mobile-nav {
   position: fixed;
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   inset-inline: 16px;
   z-index: 50;
-  max-width: 420px;
+  max-width: 400px;
   margin-inline: auto;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
   padding: 6px;
   border-radius: var(--radius-pill);
-  background-color: var(--bg-surface);
+  background-color: var(--bg-surface-glass);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-nav);
+  box-shadow: var(--shadow-nav), var(--specular-top);
 }
 
 .mobile-nav-item {
@@ -336,17 +338,22 @@ body.in-workout .app-main {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: 50px;
+  min-height: 52px;
   border-radius: var(--radius-pill);
   font-size: 0.74rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-secondary);
-  transition: background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-base) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+.mobile-nav-item:active {
+  transform: scale(0.92);
 }
 
 .mobile-nav-item.is-active {
-  background-color: var(--accent-primary-soft);
+  background: var(--accent-primary-soft);
   color: var(--accent-primary);
 }
 
@@ -367,13 +374,13 @@ body.in-workout .app-main {
   font-size: 0.66rem;
 }
 
-/* Minimized Live Workout Floating Bar */
+/* Minimized Live Workout Bar */
 .mini-workout-bar {
   position: fixed;
-  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
   inset-inline: 16px;
   z-index: 48;
-  max-width: 440px;
+  max-width: 420px;
   margin-inline: auto;
 }
 
@@ -382,10 +389,11 @@ body.in-workout .app-main {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  background: var(--hero-accent-bg);
-  color: #F8F4EE;
+  padding: 13px 18px;
+  border-radius: var(--radius-pill);
+  background: var(--hero-surface);
+  color: var(--hero-ink);
+  border: 1px solid var(--hero-chip-border);
   box-shadow: var(--shadow-lg);
   text-align: start;
   transition: transform var(--dur-fast) var(--ease-spring);
@@ -411,14 +419,14 @@ body.in-workout .app-main {
 }
 
 .mini-workout-copy span {
-  font-size: 0.76rem;
-  color: rgba(248, 244, 238, 0.72);
+  font-size: 0.74rem;
+  color: var(--hero-ink-muted);
 }
 
 .mini-workout-clock {
   font-size: 0.92rem;
   font-weight: 700;
-  color: #4AD196;
+  color: #32DF96;
 }
 
 /* Responsive Breakpoints */
@@ -446,7 +454,7 @@ body.in-workout .app-main {
   }
 
   .app-main {
-    padding-top: 32px;
+    padding-top: 28px;
     padding-bottom: 64px;
   }
 
@@ -462,13 +470,13 @@ body.in-workout .app-main {
     margin-inline: 0;
   }
 
-  .today-grid {
-    grid-template-columns: 7fr 5fr;
+  .today-hero-grid {
+    grid-template-columns: 7.5fr 4.5fr;
     align-items: stretch;
   }
 
-  .today-secondary-grid {
-    grid-template-columns: 7fr 5fr;
+  .widgets-grid {
+    grid-template-columns: repeat(2, 1fr);
     align-items: stretch;
   }
 

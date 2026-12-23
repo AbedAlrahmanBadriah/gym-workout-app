@@ -5,6 +5,7 @@ import { translateEquipment, translateMuscle } from '../data/exercises.js';
 import { STARTER_TEMPLATES, getTemplateById } from '../data/templates.js';
 import { getTodayDayId } from '../store.js';
 import { el, clearNode, svgIcon, populateMediaStage } from '../icons.js';
+import { launchConfetti } from '../confetti.js';
 
 export function createPlannerView({ container, store, navigate, startWorkout, openExerciseModal, showToast }) {
   const ui = {
@@ -55,6 +56,7 @@ export function createPlannerView({ container, store, navigate, startWorkout, op
     ui.pendingTemplateId = null;
     ui.tab = 'week';
     const name = lang === 'en' ? tpl.titleEn : tpl.titleAr;
+    launchConfetti({ count: 44 });
     showToast(t(lang, 'planner.planApplied', { name }));
     render();
   }

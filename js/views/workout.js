@@ -4,6 +4,7 @@ import { t, formatDurationClock, formatVolume } from '../i18n.js';
 import { getExerciseById } from '../data/exercises.js';
 import { RestTimer } from '../timer.js';
 import { el, clearNode, svgIcon, populateMediaStage } from '../icons.js';
+import { launchConfetti } from '../confetti.js';
 
 const REST_PRESETS = [60, 90, 120];
 const RING_RADIUS = 20;
@@ -89,6 +90,7 @@ export function createWorkoutView({ container, summaryRoot, store, navigate, ope
     clearNode(summaryRoot);
     const { lang } = store.getPrefs();
     document.body.classList.add('modal-open');
+    launchConfetti({ count: 72 });
 
     const closeSummary = () => {
       clearNode(summaryRoot);

@@ -1,69 +1,80 @@
 /* ==========================================================================
-   Tamrini — Warm Editorial Studio Design Tokens
-   Light-first alabaster & terracotta palette + Warm Espresso dark theme
+   Tamrini — Kinetic Fitness Studio Tokens (Mobbin-Inspired Mobile-First UI)
+   Crisp Daylight Studio + High-Contrast Kinetic Hero + Warm Obsidian Dark
    ========================================================================== */
 
 :root {
   color-scheme: light;
 
-  /* Surfaces */
-  --bg-canvas: #F5F1EA;
-  --bg-canvas-elevated: #FAF7F2;
+  /* Daylight Canvas & Layered Surfaces */
+  --bg-canvas: #F3F2EE;
+  --bg-canvas-elevated: #FAF9F6;
   --bg-surface: #FFFFFF;
-  --bg-surface-hover: #FCFBF8;
-  --bg-inset: #EDE7DC;
-  --bg-inset-hover: #E5DDD0;
-  --bg-header: rgba(245, 241, 234, 0.88);
-  --bg-backdrop: rgba(26, 23, 20, 0.48);
+  --bg-surface-glass: rgba(255, 255, 255, 0.82);
+  --bg-surface-hover: #FCFBF9;
+  --bg-inset: #ECEAE3;
+  --bg-inset-hover: #E3E0D7;
+  --bg-header: rgba(243, 242, 238, 0.84);
+  --bg-backdrop: rgba(18, 17, 16, 0.52);
 
-  /* Hero Warm Editorial Surface */
-  --hero-bg: linear-gradient(135deg, #FFFFFF 0%, #FAF5EC 58%, #F4E9DA 100%);
-  --hero-accent-bg: linear-gradient(135deg, #25201C 0%, #1B1714 100%);
+  /* High-Contrast Kinetic Hero Stage (Apple Fitness / Runna Pop) */
+  --hero-surface: radial-gradient(120% 140% at 100% 0%, rgba(255, 92, 53, 0.28) 0%, rgba(255, 92, 53, 0) 52%),
+    radial-gradient(90% 110% at 0% 100%, rgba(24, 184, 122, 0.16) 0%, rgba(24, 184, 122, 0) 55%),
+    linear-gradient(145deg, #1E1C1A 0%, #141312 100%);
+  --hero-ink: #FAF8F5;
+  --hero-ink-muted: rgba(250, 248, 245, 0.68);
+  --hero-chip-bg: rgba(255, 255, 255, 0.09);
+  --hero-chip-border: rgba(255, 255, 255, 0.14);
+  --hero-divider: rgba(255, 255, 255, 0.12);
 
-  /* Hairlines & Borders */
-  --border-subtle: #E5DDD0;
-  --border-strong: #D0C5B3;
+  /* Hairlines & Inner Specular Highlight */
+  --border-subtle: rgba(24, 22, 20, 0.08);
+  --border-strong: rgba(24, 22, 20, 0.16);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 
   /* Ink Hierarchy */
-  --ink-primary: #1A1714;
-  --ink-secondary: #5B5349;
-  --ink-muted: #847A6E;
+  --ink-primary: #171615;
+  --ink-secondary: #5A5650;
+  --ink-muted: #888279;
 
-  /* Primary Energy Accent — Terracotta Ember */
-  --accent-primary: #D9532F;
-  --accent-primary-hover: #C04320;
-  --accent-primary-soft: rgba(217, 83, 47, 0.11);
-  --accent-primary-border: rgba(217, 83, 47, 0.28);
+  /* Kinetic Accents */
+  --accent-primary: #FF5722;
+  --accent-primary-hover: #E84614;
+  --accent-primary-grad: linear-gradient(135deg, #FF6A3D 0%, #EE4B1F 100%);
+  --accent-primary-soft: rgba(255, 87, 34, 0.12);
+  --accent-primary-border: rgba(255, 87, 34, 0.30);
   --ink-on-primary: #FFFFFF;
 
-  /* Progress & Completion — Studio Emerald */
-  --accent-success: #1D7F58;
-  --accent-success-hover: #166B49;
-  --accent-success-soft: rgba(29, 127, 88, 0.12);
-  --accent-success-border: rgba(29, 127, 88, 0.28);
+  --accent-success: #16A36E;
+  --accent-success-hover: #128C5E;
+  --accent-success-grad: linear-gradient(135deg, #22C98A 0%, #149A67 100%);
+  --accent-success-soft: rgba(22, 163, 110, 0.13);
+  --accent-success-border: rgba(22, 163, 110, 0.30);
   --ink-on-success: #FFFFFF;
 
-  /* Streak / Warm Ochre */
-  --accent-warm: #B87414;
-  --accent-warm-soft: rgba(184, 116, 20, 0.12);
+  --accent-warm: #E08A00;
+  --accent-warm-soft: rgba(224, 138, 0, 0.13);
 
-  /* Danger — Muted Crimson Clay */
-  --accent-danger: #C0392B;
-  --accent-danger-hover: #A93226;
-  --accent-danger-soft: rgba(192, 57, 43, 0.10);
-  --accent-danger-border: rgba(192, 57, 43, 0.28);
+  --accent-sky: #0284C7;
+  --accent-sky-soft: rgba(2, 132, 199, 0.12);
 
-  /* Exercise Media Stage (harmonizes white-background GIFs cleanly) */
-  --stage-bg: #FAF8F4;
-  --stage-border: #EAE2D6;
-  --stage-pattern: radial-gradient(circle at 80% 20%, rgba(217, 83, 47, 0.06), transparent 60%);
+  --accent-danger: #DC2626;
+  --accent-danger-hover: #B91C1C;
+  --accent-danger-soft: rgba(220, 38, 38, 0.10);
+  --accent-danger-border: rgba(220, 38, 38, 0.28);
 
-  /* Shadows */
-  --shadow-xs: 0 1px 2px rgba(26, 23, 20, 0.05);
-  --shadow-sm: 0 2px 6px rgba(26, 23, 20, 0.05), 0 1px 2px rgba(26, 23, 20, 0.04);
-  --shadow-md: 0 8px 24px rgba(26, 23, 20, 0.07), 0 2px 6px rgba(26, 23, 20, 0.04);
-  --shadow-lg: 0 20px 48px rgba(26, 23, 20, 0.14), 0 4px 12px rgba(26, 23, 20, 0.06);
-  --shadow-nav: 0 12px 32px rgba(26, 23, 20, 0.14), 0 2px 8px rgba(26, 23, 20, 0.08);
+  /* Exercise Media Stage */
+  --stage-bg: #FAF9F6;
+  --stage-border: rgba(24, 22, 20, 0.07);
+  --stage-pattern: radial-gradient(circle at 80% 15%, rgba(255, 87, 34, 0.08), transparent 58%);
+
+  /* Ambient Multi-Layer Elevation */
+  --shadow-xs: 0 1px 2px rgba(18, 17, 16, 0.05);
+  --shadow-sm: 0 4px 14px rgba(18, 17, 16, 0.05), 0 1px 2px rgba(18, 17, 16, 0.04);
+  --shadow-md: 0 12px 32px rgba(18, 17, 16, 0.08), 0 2px 6px rgba(18, 17, 16, 0.04);
+  --shadow-lg: 0 24px 56px rgba(18, 17, 16, 0.16), 0 6px 16px rgba(18, 17, 16, 0.08);
+  --shadow-hero: 0 20px 44px rgba(18, 17, 16, 0.18), 0 4px 12px rgba(18, 17, 16, 0.10);
+  --shadow-nav: 0 14px 36px rgba(18, 17, 16, 0.16), 0 2px 10px rgba(18, 17, 16, 0.08);
 
   /* Typography */
   --font-ar: 'Readex Pro', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -74,24 +85,23 @@
   /* Layout & Radii */
   --container-max: 1180px;
   --header-height: 66px;
-  --mobile-nav-clearance: 96px;
-  --radius-xs: 8px;
-  --radius-sm: 12px;
-  --radius-md: 18px;
-  --radius-lg: 24px;
-  --radius-xl: 30px;
+  --mobile-nav-clearance: 102px;
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 26px;
+  --radius-xl: 32px;
   --radius-pill: 999px;
 
-  /* Motion */
+  /* Motion Curves */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --dur-fast: 150ms;
-  --dur-base: 240ms;
-  --dur-slow: 420ms;
+  --dur-base: 260ms;
+  --dur-slow: 480ms;
 
-  /* Scrollbars */
-  --scrollbar-thumb: rgba(91, 83, 73, 0.28);
-  --scrollbar-thumb-hover: rgba(91, 83, 73, 0.45);
+  --scrollbar-thumb: rgba(90, 86, 80, 0.26);
+  --scrollbar-thumb-hover: rgba(90, 86, 80, 0.45);
 }
 
 html[dir="ltr"] {
@@ -101,55 +111,69 @@ html[dir="ltr"] {
 html[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-canvas: #141210;
-  --bg-canvas-elevated: #191614;
-  --bg-surface: #1F1C19;
-  --bg-surface-hover: #27231F;
-  --bg-inset: #292420;
-  --bg-inset-hover: #332D28;
-  --bg-header: rgba(20, 18, 16, 0.88);
-  --bg-backdrop: rgba(8, 7, 6, 0.72);
+  --bg-canvas: #111110;
+  --bg-canvas-elevated: #171615;
+  --bg-surface: #1C1B19;
+  --bg-surface-glass: rgba(28, 27, 25, 0.84);
+  --bg-surface-hover: #24221F;
+  --bg-inset: #262421;
+  --bg-inset-hover: #312E2A;
+  --bg-header: rgba(17, 17, 16, 0.84);
+  --bg-backdrop: rgba(5, 5, 4, 0.74);
 
-  --hero-bg: linear-gradient(135deg, #24201C 0%, #1D1A17 58%, #261E19 100%);
-  --hero-accent-bg: linear-gradient(135deg, #2C2520 0%, #1F1B17 100%);
+  --hero-surface: radial-gradient(120% 140% at 100% 0%, rgba(255, 106, 61, 0.30) 0%, rgba(255, 106, 61, 0) 54%),
+    radial-gradient(90% 110% at 0% 100%, rgba(42, 209, 139, 0.18) 0%, rgba(42, 209, 139, 0) 58%),
+    linear-gradient(145deg, #25221E 0%, #191816 100%);
+  --hero-ink: #FAF8F5;
+  --hero-ink-muted: rgba(250, 248, 245, 0.72);
+  --hero-chip-bg: rgba(255, 255, 255, 0.08);
+  --hero-chip-border: rgba(255, 255, 255, 0.13);
+  --hero-divider: rgba(255, 255, 255, 0.11);
 
-  --border-subtle: #322C26;
-  --border-strong: #494138;
+  --border-subtle: rgba(255, 250, 242, 0.08);
+  --border-strong: rgba(255, 250, 242, 0.16);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
-  --ink-primary: #F5F0E8;
-  --ink-secondary: #B7ADA2;
-  --ink-muted: #867D72;
+  --ink-primary: #F7F5F0;
+  --ink-secondary: #B5AFA7;
+  --ink-muted: #827C74;
 
-  --accent-primary: #EB6844;
-  --accent-primary-hover: #F27B5A;
-  --accent-primary-soft: rgba(235, 104, 68, 0.16);
-  --accent-primary-border: rgba(235, 104, 68, 0.36);
-  --ink-on-primary: #17120F;
+  --accent-primary: #FF6B3D;
+  --accent-primary-hover: #FF7F57;
+  --accent-primary-grad: linear-gradient(135deg, #FF7B4F 0%, #F25525 100%);
+  --accent-primary-soft: rgba(255, 107, 61, 0.17);
+  --accent-primary-border: rgba(255, 107, 61, 0.38);
+  --ink-on-primary: #140F0C;
 
-  --accent-success: #38B380;
-  --accent-success-hover: #4CC492;
-  --accent-success-soft: rgba(56, 179, 128, 0.16);
-  --accent-success-border: rgba(56, 179, 128, 0.34);
-  --ink-on-success: #0E1713;
+  --accent-success: #2AD18B;
+  --accent-success-hover: #3FE09C;
+  --accent-success-grad: linear-gradient(135deg, #32DF96 0%, #1BB574 100%);
+  --accent-success-soft: rgba(42, 209, 139, 0.16);
+  --accent-success-border: rgba(42, 209, 139, 0.35);
+  --ink-on-success: #0C1812;
 
-  --accent-warm: #E3A03B;
-  --accent-warm-soft: rgba(227, 160, 59, 0.16);
+  --accent-warm: #F5A623;
+  --accent-warm-soft: rgba(245, 166, 35, 0.17);
 
-  --accent-danger: #E05A4F;
-  --accent-danger-hover: #EA7066;
-  --accent-danger-soft: rgba(224, 90, 79, 0.16);
-  --accent-danger-border: rgba(224, 90, 79, 0.35);
+  --accent-sky: #38BDF8;
+  --accent-sky-soft: rgba(56, 189, 248, 0.16);
 
-  --stage-bg: #F6F2EC;
+  --accent-danger: #F87171;
+  --accent-danger-hover: #FCA5A5;
+  --accent-danger-soft: rgba(248, 113, 113, 0.16);
+  --accent-danger-border: rgba(248, 113, 113, 0.34);
+
+  --stage-bg: #F6F4EF;
   --stage-border: rgba(255, 255, 255, 0.08);
-  --stage-pattern: radial-gradient(circle at 80% 20%, rgba(235, 104, 68, 0.09), transparent 60%);
+  --stage-pattern: radial-gradient(circle at 80% 15%, rgba(255, 107, 61, 0.11), transparent 58%);
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.38);
-  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.52);
-  --shadow-nav: 0 14px 36px rgba(0, 0, 0, 0.55);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.58);
+  --shadow-hero: 0 22px 48px rgba(0, 0, 0, 0.52);
+  --shadow-nav: 0 16px 40px rgba(0, 0, 0, 0.62);
 
-  --scrollbar-thumb: rgba(183, 173, 162, 0.24);
-  --scrollbar-thumb-hover: rgba(183, 173, 162, 0.42);
+  --scrollbar-thumb: rgba(181, 175, 167, 0.24);
+  --scrollbar-thumb-hover: rgba(181, 175, 167, 0.42);
 }

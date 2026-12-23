@@ -4,7 +4,7 @@ import { store } from './store.js';
 import { t, applyDocumentLocale, formatDurationClock } from './i18n.js';
 import { el, clearNode, svgIcon } from './icons.js';
 import { createExerciseModal } from './views/exercise-modal.js';
-import { renderTodayView } from './views/today.js';
+import { createTodayView } from './views/today.js';
 import { createExercisesView } from './views/exercises.js';
 import { createPlannerView } from './views/planner.js';
 import { createWorkoutView } from './views/workout.js';
@@ -69,6 +69,7 @@ const exerciseModal = createExerciseModal({
   showToast
 });
 
+let todayView = null;
 let exercisesView = null;
 let plannerView = null;
 let workoutView = null;
@@ -77,7 +78,7 @@ function applyTheme(theme) {
   const safe = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', safe);
   if (dom.metaThemeColor) {
-    dom.metaThemeColor.setAttribute('content', safe === 'dark' ? '#141210' : '#F5F1EA');
+    dom.metaThemeColor.setAttribute('content', safe === 'dark' ? '#111110' : '#F3F2EE');
   }
   if (dom.themeToggleIcon) {
     clearNode(dom.themeToggleIcon);
@@ -149,16 +150,7 @@ function syncMiniWorkoutBar() {
 
 function renderActiveView() {
   if (activeView === 'today') {
-    renderTodayView(dom.viewToday, {
-      store,
-      navigate,
-      startWorkout,
-      applyTemplateQuick: (templateId) => {
-        navigate('planner', { plannerTab: 'templates' });
-        plannerView.requestApplyTemplate(templateId);
-      },
-      showToast
-    });
+    todayView.render();
   } else if (activeView === 'exercises') {
     exercisesView.render();
   } else if (activeView === 'planner') {
@@ -181,6 +173,8 @@ function navigate(viewName, options = {}) {
   activeView = viewName;
   if (viewName === 'planner' && plannerView) {
     plannerView.setOptions(options);
+  } else if (viewName === 'exercises' && exercisesView && options.groupId) {
+    exercisesView.setOptions(options);
   }
 
   dom.viewToday.hidden = viewName !== 'today';
@@ -216,6 +210,18 @@ function startWorkout(dayId) {
 }
 
 function init() {
+  todayView = createTodayView({
+    container: dom.viewToday,
+    store,
+    navigate,
+    startWorkout,
+    applyTemplateQuick: (templateId) => {
+      navigate('planner', { plannerTab: 'templates' });
+      plannerView.requestApplyTemplate(templateId);
+    },
+    showToast
+  });
+
   exercisesView = createExercisesView({
     container: dom.viewExercises,
     store,
@@ -240,7 +246,6 @@ function init() {
     showToast
   });
 
-  // Global navigation events
   dom.brandBtn?.addEventListener('click', () => navigate('today'));
   dom.navButtons.forEach((btn) => {
     btn.addEventListener('click', () => navigate(btn.dataset.view));
@@ -249,19 +254,16 @@ function init() {
   dom.headerLivePill?.addEventListener('click', () => navigate('workout'));
   dom.miniWorkoutResume?.addEventListener('click', () => navigate('workout'));
 
-  // Language switcher (AR RTL <-> EN LTR)
   dom.langToggleBtn?.addEventListener('click', () => {
     const current = store.getPrefs().lang;
     store.updatePrefs({ lang: current === 'ar' ? 'en' : 'ar' });
   });
 
-  // Theme switcher (Light Editorial <-> Warm Espresso Dark)
   dom.themeToggleBtn?.addEventListener('click', () => {
     const current = store.getPrefs().theme;
     store.updatePrefs({ theme: current === 'dark' ? 'light' : 'dark' });
   });
 
-  // Keyboard Escape handler
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && exerciseModal.isOpen()) {
       ev.preventDefault();
@@ -269,7 +271,6 @@ function init() {
     }
   });
 
-  // Reactive store updates
   store.subscribe((reason) => {
     syncChromeStrings();
     if (reason === 'prefs') {
@@ -278,7 +279,6 @@ function init() {
       return;
     }
     if (reason === 'prs') {
-      // Today view already updates PR total inline without disrupting focused input
       return;
     }
     if (activeView === 'exercises' && reason === 'week') {

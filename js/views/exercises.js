@@ -68,7 +68,7 @@ export function createExercisesView({ container, store, openExerciseModal }) {
     gridEl.style.display = '';
     const frag = document.createDocumentFragment();
 
-    for (const ex of list) {
+    list.forEach((ex, idx) => {
       const schedDays = store.getExerciseDays(ex.id);
       const isSched = schedDays.length > 0;
       const daysText = schedDays.slice(0, 2).map((d) => getDayLabel(d, lang, true)).join(lang === 'ar' ? '، ' : ', ') +
@@ -85,7 +85,11 @@ export function createExercisesView({ container, store, openExerciseModal }) {
       const primaryTitle = lang === 'en' ? ex.name : ex.name;
       const secondaryTitle = lang === 'en' ? '' : ex.nameAr;
 
-      const card = el('article', { className: 'exercise-card', dataset: { exerciseId: ex.id } }, [
+      const card = el('article', {
+        className: 'exercise-card stagger-item',
+        style: `animation-delay:${Math.min(idx, 10) * 32}ms;`,
+        dataset: { exerciseId: ex.id }
+      }, [
         el('button', {
           type: 'button',
           className: 'exercise-card-trigger',
@@ -127,7 +131,7 @@ export function createExercisesView({ container, store, openExerciseModal }) {
       ]);
 
       frag.appendChild(card);
-    }
+    });
 
     gridEl.appendChild(frag);
   }
@@ -282,8 +286,16 @@ export function createExercisesView({ container, store, openExerciseModal }) {
     renderResultsOnly();
   }
 
+  function setOptions({ groupId } = {}) {
+    if (groupId) {
+      ui.groupId = groupId;
+      ui.query = '';
+    }
+  }
+
   return {
     render: renderFull,
-    refreshBadges: renderResultsOnly
+    refreshBadges: renderResultsOnly,
+    setOptions
   };
 }

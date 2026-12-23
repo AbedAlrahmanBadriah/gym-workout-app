@@ -177,6 +177,15 @@ test('Starter Plan application, Live Workout lifecycle, history log, PR detectio
   assert.equal(s.getCurrentStreak(finishTime), 1);
   assert.equal(s.getCompletedDateMap()[toDateKey(finishTime)], 1);
 
+  // Period stats and last performance hint
+  const period = s.getPeriodStats(finishTime);
+  assert.equal(period.last7Sessions, 1);
+  assert.equal(period.thisMonthSessions, 1);
+  assert.equal(period.thisYearSessions, 1);
+  assert.equal(period.weekVolumeKg, 720);
+  const lastBench = s.getLastPerformance('EIeI8Vf');
+  assert.deepEqual(lastBench, { weightKg: '90', reps: '8' });
+
   // Starting Sunday again pre-fills previous weight (90kg)
   const nextSess = s.startSession('sun');
   assert.equal(nextSess.exercises[0].sets[0].weightKg, '90');

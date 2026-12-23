@@ -1,86 +1,32 @@
-// Today — Quest HUD redesign (2026-12-23, approved preview).
-// Game HUD + giant editorial title + living pixel week scene +
-// ready-made muscle body map with bottom sheet + asymmetric bento.
-// All data real: planner, history, PRs, streak, XP from completed sets.
+// Home / Today View — Reference-Faithful Liquid Glass OLED Dashboard
+// Hero Glass Card · Zero-Friction Onboarding · Interactive "This Week" Capsule Strip ·
+// 2x2 Summary Bento Grid (with Electric Azure Volume Hero) · Compact Day Exercise Preview
 
 import {
-  DAYS, t, getDayLabel, getMonthLabel, formatExerciseCount, formatSetCount,
-  formatTodayDate, formatDurationClock, formatVolume
+  DAYS, t, getDayLabel, formatExerciseCount, formatSetCount
 } from '../i18n.js';
-import { MUSCLE_GROUPS, getExercises } from '../data/exercises.js';
 import { STARTER_TEMPLATES } from '../data/templates.js';
-import { getTodayDayId, toDateKey } from '../store.js';
-import { el, clearNode, svgIcon } from '../icons.js';
-import { buildInteractiveBodyMap } from '../bodymap.js';
-import { buildPixelScene } from '../pixel-scene.js';
-import { RestTimer } from '../timer.js';
-import { launchConfetti, tweenNumberText } from '../confetti.js';
+import { getTodayDayId } from '../store.js';
+import { el, clearNode, svgIcon, populateMediaStage } from '../icons.js';
+import { tweenNumberText } from '../confetti.js';
+import { hapticTap } from '../pwa.js';
 
-function computeNextMilestone(kg) {
-  const n = Number(kg) || 0;
-  if (n <= 0) return 60;
-  return Math.ceil((n + 1) / 20) * 20;
+function formatCompactDuration(totalSec) {
+  const mins = Math.round((Number(totalSec) || 0) / 60);
+  if (mins <= 0) return { h: 0, m: 0 };
+  return { h: Math.floor(mins / 60), m: mins % 60 };
 }
 
-export function createTodayView({ container, store, navigate, startWorkout, applyTemplateQuick, showToast, openExerciseModal }) {
-  let selectedDayId = getTodayDayId();
-  let timerClockEl = null;
-  let timerRingEl = null;
-  let timerSkipBtn = null;
-  const RING_C = 2 * Math.PI * 34;
-
-  const quickTimer = new RestTimer({
-    isSoundEnabled: () => store.getPrefs().soundEnabled,
-    onTick: (snap) => {
-      const running = snap.status === 'running' || snap.status === 'paused';
-      if (timerClockEl) timerClockEl.textContent = running ? formatDurationClock(snap.remainingSec) : '00:00';
-      if (timerRingEl) {
-        const p = running ? snap.progress : 0;
-        timerRingEl.style.strokeDashoffset = String(RING_C * (1 - p));
-      }
-      if (timerSkipBtn) timerSkipBtn.hidden = snap.status === 'idle' || snap.status === 'done';
-    },
-    onComplete: () => showToast(t(store.getPrefs().lang, 'workout.restDone'))
-  });
-
-  function openMuscleSheet(groupId, ctx) {
-    const { lang, muscleStates, stateLabels, groupLabels } = ctx;
-    document.querySelector('.muscle-sheet-backdrop')?.remove();
-    const exercises = getExercises({ mode: 'gym', groupId });
-    const state = muscleStates[groupId] || 'rested';
-    const sheet = el('div', { className: 'muscle-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': groupLabels[groupId] }, [
-      el('div', { className: 'muscle-sheet-grab', 'aria-hidden': 'true' }),
-      el('div', { className: 'muscle-sheet-head' }, [
-        el('div', {}, [
-          el('h2', { className: 'muscle-sheet-title', text: groupLabels[groupId] }),
-          el('span', { className: `muscle-state-chip is-${state}`, text: stateLabels[state] })
-        ]),
-        el('button', { type: 'button', className: 'muscle-sheet-close', 'aria-label': '×', text: '×', onClick: close })
-      ]),
-      el('div', { className: 'muscle-sheet-list' }, exercises.map((ex) =>
-        el('button', {
-          type: 'button', className: 'muscle-sheet-row',
-          onClick: () => { close(); if (openExerciseModal) openExerciseModal(ex, { focusAdd: false }); else navigate('exercises', { groupId }); }
-        }, [
-          el('span', { className: 'muscle-sheet-row-main' }, [
-            el('span', { className: 'font-en muscle-sheet-row-name', text: ex.name }),
-            el('span', { className: 'muscle-sheet-row-desc', text: lang === 'en' ? (ex.descriptionEn || '') : (ex.descriptionAr || '') })
-          ]),
-          el('span', { className: 'muscle-sheet-row-arrow', text: lang === 'ar' ? '‹' : '›' })
-        ])
-      )),
-      el('button', {
-        type: 'button', className: 'btn btn-ghost btn-block',
-        text: t(lang, 'today.browseExercises'),
-        onClick: () => { close(); navigate('exercises', { groupId }); }
-      })
-    ]);
-    const backdrop = el('div', { className: 'muscle-sheet-backdrop' }, sheet);
-    function close() { backdrop.classList.add('is-leaving'); setTimeout(() => backdrop.remove(), 180); }
-    backdrop.addEventListener('click', (ev) => { if (ev.target === backdrop) close(); });
-    document.body.appendChild(backdrop);
-    requestAnimationFrame(() => backdrop.classList.add('is-open'));
+function formatCompactVolume(kg, lang = 'ar') {
+  const n = Math.round(Number(kg) || 0);
+  if (n >= 1000) {
+    return { val: (n / 1000).toFixed(1), unit: lang === 'ar' ? 'طن' : 't' };
   }
+  return { val: String(n), unit: lang === 'ar' ? 'كغ' : 'kg' };
+}
+
+export function createTodayView({ container, store, navigate, startWorkout, applyTemplateQuick, openExerciseModal }) {
+  let selectedDayId = getTodayDayId();
 
   function render() {
     clearNode(container);
@@ -88,383 +34,319 @@ export function createTodayView({ container, store, navigate, startWorkout, appl
     const now = new Date();
     const todayId = getTodayDayId(now);
     const stats = store.getWeekStats();
-    const selectedEntries = store.getDay(selectedDayId);
-    const activeSession = store.getActiveSession();
-    const completedDateMap = store.getCompletedDateMap();
-    const completedThisWeek = store.getCompletedCountThisWeek(now);
+    const period = store.getPeriodStats(now);
     const streak = store.getCurrentStreak(now);
-    const recentHistory = store.getHistory(3);
-    const allHistory = store.getHistory(200);
     const prs = store.getPRs();
-    const isViewingToday = selectedDayId === todayId;
-    const selectedDayLabel = getDayLabel(selectedDayId, lang);
+    const activeSession = store.getActiveSession();
 
-    const wrap = el('div', { className: 'container quest-home' });
+    const selectedEntries = store.getDay(selectedDayId);
+    const selectedDayStats = stats.perDay[selectedDayId] || { count: 0, sets: 0 };
+    const splitLabel = store.getDaySplitLabel(selectedDayId, lang);
+    const isToday = selectedDayId === todayId;
+    const dayLabel = getDayLabel(selectedDayId, lang);
 
-    // ── HUD ──────────────────────────────────────────────────────────
-    const totalCompletedSets = allHistory.reduce((s, h) => s + (h.completedSets || 0), 0);
-    const xp = totalCompletedSets * 10 + allHistory.length * 50;
-    const level = Math.floor(Math.sqrt(xp / 200)) + 1;
-    const levelFloorXp = Math.pow(level - 1, 2) * 200;
-    const levelCeilXp = Math.pow(level, 2) * 200;
-    const xpPct = Math.max(0, Math.min(100, Math.round(((xp - levelFloorXp) / Math.max(1, levelCeilXp - levelFloorXp)) * 100)));
-    const segments = Array.from({ length: 10 }, (_, i) =>
-      el('span', { className: `hud-seg${xpPct >= (i + 1) * 10 ? ' is-on' : ''}`, style: `animation-delay:${i * 60}ms;` }));
-    const streakDots = Array.from({ length: 7 }, (_, i) =>
-      el('span', { className: `streak-dot${i < Math.min(7, streak) ? ' is-on' : ''}`, style: `animation-delay:${i * 70}ms;` }));
+    const wrap = el('div', { className: 'container home-stack' });
 
-    wrap.appendChild(el('div', { className: 'quest-hud', id: 'quest-hud' }, [
-      el('div', { className: 'hud-left' }, [
-        el('span', { className: 'hud-level tabular-nums', text: `${t(lang, 'today.level')} ${level}` }),
-        el('span', { className: 'hud-xp-segs', 'aria-hidden': 'true' }, segments),
-        el('span', { className: 'hud-xp tabular-nums', text: `${xp} XP` })
-      ]),
-      el('div', { className: 'hud-right' }, [
-        el('span', { className: 'hud-streak' }, [
-          svgIcon('flame', 15),
-          el('span', { className: 'tabular-nums', text: `${streak}` }),
-          el('span', { className: 'streak-dots', 'aria-hidden': 'true' }, streakDots)
-        ]),
-        el('span', { className: 'hud-date', text: formatTodayDate(now, lang) })
-      ])
-    ]));
+    /* ── 1. HERO LIQUID GLASS CARD ── */
+    const heroNum = el('span', { className: 'hero-big-num tabular-nums', text: String(selectedDayStats.sets) });
+    tweenNumberText(heroNum, selectedDayStats.sets, { duration: 480 });
 
-    // ── Giant editorial title ────────────────────────────────────────
-    let titleA; let titleB = '';
+    let primaryCta = null;
     if (activeSession) {
-      const split = lang === 'en' ? activeSession.splitLabelEn : activeSession.splitLabelAr;
-      [titleA, titleB] = splitTitle(split, lang);
-    } else if (selectedEntries.length > 0) {
-      [titleA, titleB] = splitTitle(store.getDaySplitLabel(selectedDayId, lang) || selectedDayLabel, lang);
-    } else {
-      titleA = lang === 'en' ? 'Rest' : 'راحة';
-      titleB = lang === 'en' ? 'day' : 'واستشفاء';
-    }
-    const daySets = stats.perDay[selectedDayId]?.sets || 0;
-    const estMinutes = Math.max(15, Math.round(daySets * 2.8));
-    wrap.appendChild(el('div', { className: 'quest-title-block' }, [
-      el('span', { className: 'quest-kicker', text: isViewingToday ? t(lang, 'today.eyebrow') : t(lang, 'today.selectedDayEyebrow', { day: selectedDayLabel }) }),
-      el('h1', { className: 'quest-title' }, [
-        el('span', { className: 'quest-title-line', text: titleA }),
-        titleB ? el('span', { className: 'quest-title-line is-outline', text: titleB }) : null
-      ]),
-      el('p', {
-        className: 'quest-subtitle tabular-nums',
-        text: selectedEntries.length
-          ? `${formatExerciseCount(selectedEntries.length, lang)} · ${formatSetCount(daySets, lang)} · ${t(lang, 'today.estimatedMin', { min: estMinutes })}`
-          : (stats.totalExercises === 0 ? t(lang, 'today.restDescEmpty') : '')
-      })
-    ]));
-
-    // ── Pixel week scene ─────────────────────────────────────────────
-    const weekStart = new Date(now); weekStart.setHours(12, 0, 0, 0);
-    weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-    const sceneDays = DAYS.map((day, idx) => {
-      const dObj = new Date(weekStart); dObj.setDate(weekStart.getDate() + idx);
-      return {
-        id: day.id,
-        label: lang === 'en' ? day.labelEn : day.labelAr,
-        short: lang === 'en' ? day.shortEn.slice(0, 2) : day.letterAr,
-        sets: stats.perDay[day.id]?.sets || 0,
-        done: Boolean(completedDateMap[toDateKey(dObj)])
-      };
-    });
-    wrap.appendChild(buildPixelScene({
-      days: sceneDays,
-      selectedIndex: DAYS.findIndex((d) => d.id === selectedDayId),
-      lang,
-      onSelectDay: (dayId) => { if (dayId !== selectedDayId) { selectedDayId = dayId; render(); } }
-    }));
-
-    // ── Start mission ────────────────────────────────────────────────
-    let nextScheduled = null;
-    const todayIndex = DAYS.findIndex((d) => d.id === todayId);
-    for (let offset = 1; offset <= 7; offset += 1) {
-      const candidate = DAYS[(todayIndex + offset) % 7];
-      if ((stats.perDay[candidate.id]?.count || 0) > 0) {
-        nextScheduled = { dayId: candidate.id, count: stats.perDay[candidate.id].count, split: store.getDaySplitLabel(candidate.id, lang) };
-        break;
-      }
-    }
-    const startBtn = el('button', { type: 'button', className: 'quest-start', id: 'quest-start-btn' });
-    const fireConfetti = () => {
-      const r = startBtn.getBoundingClientRect();
-      launchConfetti({ count: 46, durationMs: 1300, originX: r.left + r.width / 2, originY: r.top, palette: ['#FE6700', '#FFB476', '#F5F2EA', '#FFD9A0'] });
-    };
-    if (activeSession) {
-      const totalSets = activeSession.exercises.reduce((s, ex) => s + ex.sets.length, 0);
-      const doneSets = activeSession.exercises.reduce((s, ex) => s + ex.sets.filter((x) => x.completed).length, 0);
-      startBtn.append(svgIcon('play', 20), el('span', { text: `${t(lang, 'today.resumeWorkout')} · ${doneSets}/${totalSets}` }));
-      startBtn.addEventListener('click', () => navigate('workout'));
-    } else if (selectedEntries.length > 0) {
-      startBtn.append(svgIcon('play', 20), el('span', { text: lang === 'en' ? 'Start mission' : 'ابدأ المهمة' }));
-      startBtn.addEventListener('click', () => { fireConfetti(); startWorkout(selectedDayId); });
-    } else if (nextScheduled) {
-      startBtn.append(svgIcon('play', 20), el('span', { text: t(lang, 'today.startNextDay', { day: getDayLabel(nextScheduled.dayId, lang) }) }));
-      startBtn.addEventListener('click', () => { fireConfetti(); startWorkout(nextScheduled.dayId); });
-    } else {
-      startBtn.append(svgIcon('sparkles', 20), el('span', { text: t(lang, 'today.pickStarterPlan') }));
-      startBtn.addEventListener('click', () => navigate('planner', { plannerTab: 'templates' }));
-    }
-    wrap.appendChild(startBtn);
-    if (selectedEntries.length > 0 && !activeSession) {
-      wrap.appendChild(el('div', { className: 'quest-ex-preview' },
-        selectedEntries.slice(0, 5).map((entry) =>
-          el('span', { className: 'quest-ex-chip' }, [
-            el('span', { className: 'font-en', text: entry.name }),
-            el('span', { className: 'chip-rx', dir: 'ltr', text: `${entry.sets}×${entry.reps}` })
-          ]))));
-    }
-
-    // ── Muscle states ────────────────────────────────────────────────
-    const focusGroups = new Set(selectedEntries.map((e) => e.groupId).filter(Boolean));
-    const weekGroups = new Set();
-    const allWeek = store.getWeek();
-    for (const d of DAYS) for (const item of allWeek[d.id] || []) if (item.groupId) weekGroups.add(item.groupId);
-    const lastTrainedAt = {};
-    for (const session of allHistory) {
-      for (const ex of session.exercises || []) {
-        if (!ex.groupId || !(ex.sets || []).some((s) => s.completed)) continue;
-        if (!lastTrainedAt[ex.groupId] || session.completedAt > lastTrainedAt[ex.groupId]) lastTrainedAt[ex.groupId] = session.completedAt;
-      }
-    }
-    const muscleStates = {};
-    for (const g of MUSCLE_GROUPS) {
-      if (focusGroups.has(g.id)) muscleStates[g.id] = 'ready';
-      else if (lastTrainedAt[g.id] && now.getTime() - lastTrainedAt[g.id] < 48 * 3600 * 1000) muscleStates[g.id] = 'recovering';
-      else if (!lastTrainedAt[g.id] || now.getTime() - lastTrainedAt[g.id] > 5 * 24 * 3600 * 1000) muscleStates[g.id] = 'rested';
-      else if (weekGroups.has(g.id)) muscleStates[g.id] = 'week';
-      else muscleStates[g.id] = 'rested';
-    }
-    const groupLabels = Object.fromEntries(MUSCLE_GROUPS.map((g) => [g.id, lang === 'en' ? g.labelEn : g.labelAr]));
-    const stateLabels = {
-      ready: t(lang, 'today.bodyLegendDay'), recovering: t(lang, 'today.muscleRecovering'),
-      rested: t(lang, 'today.muscleRested'), week: t(lang, 'today.bodyLegendWeek')
-    };
-    const sheetCtx = { lang, muscleStates, stateLabels, groupLabels };
-
-    // ── Bento: body map + stats ──────────────────────────────────────
-    const weekStartMs = (() => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d.getTime(); })();
-    const weeklyVolumeKg = allHistory.filter((h) => h.completedAt >= weekStartMs).reduce((s, h) => s + (h.totalVolumeKg || 0), 0);
-
-    const bodyCard = el('article', { className: 'quest-panel quest-body-panel', id: 'muscle-bodymap-widget' }, [
-      el('div', { className: 'quest-panel-head' }, [
-        el('h2', { className: 'quest-panel-title', text: t(lang, 'today.bodyMapTitle') }),
-        el('span', { className: 'quest-panel-sub', text: t(lang, 'today.bodyMapSub') })
-      ]),
-      buildInteractiveBodyMap({
-        states: muscleStates, labels: groupLabels, stateLabels,
-        frontLabel: t(lang, 'today.bodyFront'), backLabel: t(lang, 'today.bodyBack'),
-        onSelectGroup: (g) => openMuscleSheet(g, sheetCtx)
-      }),
-      el('div', { className: 'quest-legend' }, [
-        el('span', {}, [el('span', { className: 'zone-dot is-ready' }), el('span', { text: stateLabels.ready })]),
-        el('span', {}, [el('span', { className: 'zone-dot is-recovering' }), el('span', { text: stateLabels.recovering })]),
-        el('span', {}, [el('span', { className: 'zone-dot is-rested' }), el('span', { text: stateLabels.rested })])
-      ]),
-      el('div', { className: 'quest-muscle-chips' }, MUSCLE_GROUPS.map((g) =>
-        el('button', { type: 'button', className: 'quest-muscle-chip', dataset: { muscleJump: g.id }, onClick: () => openMuscleSheet(g.id, sheetCtx) }, [
-          el('span', { className: `zone-dot is-${muscleStates[g.id]}` }),
-          el('span', { text: groupLabels[g.id] })
-        ])))
-    ]);
-
-    const volumeNum = el('span', { className: 'quest-big-num tabular-nums' });
-    tweenNumberText(volumeNum, weeklyVolumeKg, { format: (v) => weeklyVolumeKg > 0 ? formatVolume(v, lang) : '—' });
-    const statsCol = el('div', { className: 'quest-stats-col' }, [
-      el('article', { className: 'quest-panel quest-stat' }, [
-        el('span', { className: 'quest-big-num is-accent tabular-nums', text: `${completedThisWeek}/${stats.activeDays || 3}` }),
-        el('span', { className: 'quest-stat-label', text: t(lang, 'today.statActiveDays') })
-      ]),
-      el('article', { className: 'quest-panel quest-stat' }, [
-        volumeNum,
-        el('span', { className: 'quest-stat-label', text: t(lang, 'today.statWeeklyVolume') })
-      ]),
-      el('article', { className: 'quest-panel quest-stat' }, [
-        el('span', { className: 'quest-big-num tabular-nums', text: prs.deadlift ? `${prs.deadlift}` : '—' }),
-        el('span', { className: 'quest-stat-label', text: t(lang, 'today.statDeadlift') })
-      ])
-    ]);
-    wrap.appendChild(el('div', { className: 'quest-bento' }, [bodyCard, statsCol]));
-
-    // ── PR bento: huge draggable numbers ─────────────────────────────
-    const prSpecs = [
-      { key: 'bench', titleKey: 'today.prBench', subKey: 'today.prBenchSub' },
-      { key: 'deadlift', titleKey: 'today.prDeadlift', subKey: 'today.prDeadliftSub' },
-      { key: 'squat', titleKey: 'today.prSquat', subKey: 'today.prSquatSub' }
-    ];
-    const totalEl = el('span', { className: 'quest-pr-total tabular-nums', id: 'pr-total-value' });
-    const refreshPrTotal = () => {
-      const c = store.getPRs();
-      const sum = Math.round(((Number(c.bench) || 0) + (Number(c.deadlift) || 0) + (Number(c.squat) || 0)) * 10) / 10;
-      totalEl.textContent = sum > 0 ? `${sum} ${lang === 'en' ? 'kg' : 'كغ'}` : '—';
-    };
-    refreshPrTotal();
-
-    const prTiles = prSpecs.map((spec) => {
-      const valNum = Number(prs[spec.key]) || 0;
-      const goalKg = computeNextMilestone(valNum);
-      const pct = valNum > 0 ? Math.min(100, Math.round((valNum / goalKg) * 100)) : 0;
-      const barFill = el('div', { className: 'quest-pr-bar-fill', style: `width:${pct}%;` });
-      const goalSub = el('span', { className: 'quest-pr-goal', text: valNum > 0 ? t(lang, 'today.prNextGoal', { kg: goalKg }) : t(lang, spec.subKey) });
-      const input = el('input', {
-        type: 'number', id: `pr-${spec.key}-input`, className: 'quest-pr-input',
-        min: '0', max: '500', step: '2.5', inputmode: 'decimal', placeholder: '—',
-        value: prs[spec.key] || '', 'aria-label': t(lang, spec.titleKey)
-      });
-      const commitVal = (raw, silent = false) => {
-        const saved = store.savePR(spec.key, raw);
-        input.value = saved;
-        const n = Number(saved) || 0;
-        const goal = computeNextMilestone(n);
-        barFill.style.width = `${n > 0 ? Math.min(100, Math.round((n / goal) * 100)) : 0}%`;
-        goalSub.textContent = n > 0 ? t(lang, 'today.prNextGoal', { kg: goal }) : t(lang, spec.subKey);
-        refreshPrTotal();
-        if (saved && !silent) showToast(t(lang, 'today.prSaved'));
-      };
-      input.addEventListener('change', () => commitVal(input.value, false));
-      // drag vertically on the number to change it
-      let dragY = null; let dragStart = 0;
-      input.addEventListener('pointerdown', (ev) => { dragY = ev.clientY; dragStart = Number(input.value) || 0; });
-      input.addEventListener('pointermove', (ev) => {
-        if (dragY === null || ev.pointerType === 'touch' && Math.abs(ev.clientY - dragY) < 6) return;
-        const delta = Math.round((dragY - ev.clientY) / 8) * 2.5;
-        if (delta !== 0) input.value = Math.max(0, dragStart + delta);
-      });
-      input.addEventListener('pointerup', () => { if (dragY !== null && Number(input.value) !== dragStart) commitVal(input.value, true); dragY = null; });
-
-      return el('div', { className: 'quest-pr-tile' }, [
-        el('span', { className: 'quest-pr-name', text: t(lang, spec.titleKey) }),
-        el('div', { className: 'quest-pr-stepper' }, [
-          el('button', { type: 'button', className: 'quest-pr-step', 'aria-label': `-2.5`, text: '−', onClick: () => commitVal(Math.max(0, (Number(input.value) || 0) - 2.5), true) }),
-          input,
-          el('button', { type: 'button', className: 'quest-pr-step is-plus', 'aria-label': `+2.5`, text: '+', onClick: () => commitVal((Number(input.value) || 0) + 2.5, true) })
-        ]),
-        el('span', { className: 'quest-pr-unit', text: lang === 'en' ? 'kg' : 'كغ' }),
-        el('div', { className: 'quest-pr-bar' }, barFill),
-        goalSub
+      primaryCta = el('button', {
+        type: 'button',
+        className: 'btn btn-primary btn-sm',
+        onClick: () => {
+          hapticTap(12);
+          navigate('workout');
+        }
+      }, [
+        el('span', { text: t(lang, 'today.resumeWorkout') }),
+        svgIcon('play', 13)
       ]);
-    });
+    } else if (selectedEntries.length > 0) {
+      primaryCta = el('button', {
+        type: 'button',
+        id: 'today-start-workout-btn',
+        className: 'btn btn-primary btn-sm',
+        onClick: () => startWorkout(selectedDayId)
+      }, [
+        el('span', { text: isToday ? t(lang, 'today.startWorkout') : t(lang, 'today.startSelectedDay', { day: dayLabel }) }),
+        svgIcon('play', 13)
+      ]);
+    } else {
+      primaryCta = el('button', {
+        type: 'button',
+        className: 'btn btn-glass btn-sm',
+        onClick: () => {
+          hapticTap(10);
+          navigate('exercises', { dayId: selectedDayId });
+        }
+      }, [
+        svgIcon('plus', 14),
+        el('span', { text: t(lang, 'today.browseExercises') })
+      ]);
+    }
 
-    // ── Rest timer ring ──────────────────────────────────────────────
-    const snap = quickTimer.getSnapshot();
-    const timerActive = snap.status === 'running' || snap.status === 'paused';
-    timerClockEl = el('span', { id: 'home-quick-timer-clock', className: 'quest-timer-clock tabular-nums', text: timerActive ? formatDurationClock(snap.remainingSec) : '00:00' });
-    const svgNs = 'http://www.w3.org/2000/svg';
-    const ringSvg = document.createElementNS(svgNs, 'svg');
-    ringSvg.setAttribute('viewBox', '0 0 84 84');
-    ringSvg.setAttribute('class', 'quest-timer-ring');
-    const track = document.createElementNS(svgNs, 'circle');
-    track.setAttribute('cx', '42'); track.setAttribute('cy', '42'); track.setAttribute('r', '34');
-    track.setAttribute('class', 'quest-timer-track');
-    timerRingEl = document.createElementNS(svgNs, 'circle');
-    timerRingEl.setAttribute('cx', '42'); timerRingEl.setAttribute('cy', '42'); timerRingEl.setAttribute('r', '34');
-    timerRingEl.setAttribute('class', 'quest-timer-fill');
-    timerRingEl.style.strokeDasharray = String(RING_C);
-    timerRingEl.style.strokeDashoffset = String(RING_C * (1 - (timerActive ? snap.progress : 0)));
-    ringSvg.append(track, timerRingEl);
-    timerSkipBtn = el('button', {
-      type: 'button', className: 'btn btn-ghost btn-sm', hidden: !timerActive,
-      text: t(lang, 'workout.restSkip'), onClick: () => quickTimer.skip()
-    });
-    const timerPanel = el('article', { className: 'quest-panel quest-timer-panel', id: 'volume-timer-widget' }, [
-      el('h2', { className: 'quest-panel-title', text: t(lang, 'today.quickTimerTitle') }),
-      el('div', { className: 'quest-timer-stage' }, [ringSvg, timerClockEl]),
-      el('div', { className: 'quest-timer-presets' }, [
-        ...[60, 90, 120].map((sec) => el('button', {
-          type: 'button', className: 'quest-preset tabular-nums', text: `${sec}s`,
-          onClick: () => quickTimer.start(sec)
-        })),
-        timerSkipBtn
+    const heroSubTitle = selectedEntries.length > 0
+      ? `${splitLabel || dayLabel} · ~${Math.max(20, selectedDayStats.sets * 3)}m`
+      : t(lang, 'today.restTitle');
+
+    const heroCard = el('section', { className: 'glass-hero hero-card stagger-item stagger-1' }, [
+      el('div', { className: 'hero-top' }, [
+        el('div', { className: 'hero-metric-block' }, [
+          heroNum,
+          el('div', { className: 'hero-metric-copy' }, [
+            el('div', { className: 'hero-metric-title', text: t(lang, 'today.setsToday') }),
+            el('div', { className: 'hero-metric-sub', text: heroSubTitle })
+          ])
+        ]),
+        el('div', { className: 'hero-cta-group' }, primaryCta)
+      ]),
+
+      // 3 Nested Period Subcards (matching reference 3-tile row)
+      el('div', { className: 'hero-subgrid' }, [
+        el('div', { className: 'glass-subcard hero-subtile tap-press' }, [
+          el('span', { className: 'hero-sub-val tabular-nums', text: String(period.last7Sessions) }),
+          el('span', { className: 'hero-sub-label', text: t(lang, 'today.last7Days') })
+        ]),
+        el('div', { className: 'glass-subcard hero-subtile tap-press' }, [
+          el('span', { className: 'hero-sub-val tabular-nums', text: String(period.thisMonthSessions) }),
+          el('span', { className: 'hero-sub-label', text: t(lang, 'today.thisMonth') })
+        ]),
+        el('div', { className: 'glass-subcard hero-subtile tap-press' }, [
+          el('span', { className: 'hero-sub-val tabular-nums', text: String(period.thisYearSessions) }),
+          el('span', { className: 'hero-sub-label', text: t(lang, 'today.thisYear') })
+        ])
       ])
     ]);
 
-    wrap.appendChild(el('div', { className: 'quest-bento-2' }, [
-      el('article', { className: 'quest-panel quest-pr-panel' }, [
-        el('div', { className: 'quest-panel-head' }, [
-          el('h2', { className: 'quest-panel-title', text: t(lang, 'today.prTitle') }),
-          el('span', { className: 'quest-panel-sub', text: t(lang, 'today.prSub') })
+    // Zero-Friction Onboarding (1-Tap Starter Plans when week is empty)
+    if (stats.totalExercises === 0) {
+      const quickTemplates = STARTER_TEMPLATES.slice(0, 3);
+      heroCard.appendChild(el('div', { className: 'onboarding-box' }, [
+        el('div', { className: 'onboarding-label' }, [
+          svgIcon('sparkles', 14),
+          el('span', { text: t(lang, 'today.onboardingHint') })
         ]),
-        el('div', { className: 'quest-pr-grid' }, prTiles),
-        el('div', { className: 'quest-pr-totalbar' }, [el('span', { text: t(lang, 'today.prTotal') }), totalEl])
-      ]),
-      timerPanel
-    ]));
-
-    // ── Calendar + history (kept, restyled by quest.css) ─────────────
-    const year = now.getFullYear(); const month = now.getMonth();
-    const firstDow = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const todayDateKey = toDateKey(now);
-    const calCells = [];
-    for (let b = 0; b < firstDow; b += 1) calCells.push(el('span', { className: 'cal-cell is-blank', 'aria-hidden': 'true' }));
-    for (let dayNum = 1; dayNum <= daysInMonth; dayNum += 1) {
-      const cellDate = new Date(year, month, dayNum);
-      const dk = toDateKey(cellDate);
-      const dowDayId = DAYS[cellDate.getDay()].id;
-      let cls = 'cal-cell';
-      if (completedDateMap[dk]) cls += ' is-completed';
-      else if ((stats.perDay[dowDayId]?.count || 0) > 0) cls += ' is-planned';
-      if (dk === todayDateKey) cls += ' is-today';
-      calCells.push(el('span', { className: cls, title: dk, text: String(dayNum) }));
+        el('div', { className: 'onboarding-grid' }, quickTemplates.map((tpl) =>
+          el('button', {
+            type: 'button',
+            className: 'onboarding-chip',
+            onClick: () => {
+              hapticTap(14);
+              applyTemplateQuick(tpl.id);
+            }
+          }, [
+            el('span', {
+              className: 'onboarding-chip-meta',
+              text: `${tpl.mode === 'home' ? t(lang, 'planner.modeHomeBadge') : t(lang, 'planner.modeGymBadge')} · ${tpl.daysPerWeek}D`
+            }),
+            el('span', {
+              className: 'onboarding-chip-title',
+              text: lang === 'en' ? tpl.titleEn : tpl.titleAr
+            })
+          ])
+        ))
+      ]));
     }
-    const recentList = recentHistory.length
-      ? el('div', { className: 'history-list' }, recentHistory.map((item) =>
-          el('div', { className: 'history-row' }, [
-            el('div', {}, [
-              el('div', { className: 'history-row-title', text: lang === 'en' ? item.splitLabelEn : item.splitLabelAr }),
-              el('div', { className: 'history-row-meta tabular-nums', text: `${item.dateKey} · ${formatDurationClock(item.durationSec)}` })
-            ]),
-            el('span', { className: 'tag tag-success tabular-nums', text: item.totalVolumeKg > 0 ? formatVolume(item.totalVolumeKg, lang) : `${item.completedSets}/${item.totalSets}` })
-          ])))
-      : el('p', { className: 'card-subtitle', style: 'margin-top:12px;', text: t(lang, 'today.noHistory') });
 
-    wrap.appendChild(el('article', { className: 'quest-panel quest-calendar' }, [
-      el('div', { className: 'quest-panel-head' }, [
-        el('h2', { className: 'quest-panel-title', text: t(lang, 'today.calendarTitle') }),
-        el('span', { className: 'tag', text: getMonthLabel(month, year, lang) })
+    wrap.appendChild(heroCard);
+
+    /* ── 2. INTERACTIVE "THIS WEEK" CAPSULE STRIP ── */
+    const weekCard = el('section', { className: 'glass-card week-strip-card stagger-item stagger-2' }, [
+      el('div', { className: 'week-strip-head' }, [
+        el('span', { className: 'week-strip-title', text: t(lang, 'today.thisWeek') }),
+        el('span', { className: 'week-streak-badge tabular-nums' }, [
+          el('span', { text: String(streak) }),
+          svgIcon('flame', 16)
+        ])
       ]),
-      el('div', { className: 'calendar-weekdays' }, DAYS.map((d) => el('span', { className: 'calendar-weekday', text: lang === 'en' ? d.shortEn.slice(0, 2) : d.letterAr }))),
-      el('div', { className: 'calendar-grid', id: 'monthly-activity-calendar' }, calCells),
-      recentList
+      el('div', { className: 'week-days-row', role: 'tablist', 'aria-label': t(lang, 'today.thisWeek') }, DAYS.map((day) => {
+        const isSelected = day.id === selectedDayId;
+        const isCurrentToday = day.id === todayId;
+        const isDone = period.weekCompletedDayIds.has(day.id);
+        const isPlanned = (stats.perDay[day.id]?.count || 0) > 0;
+        const cls = [
+          'day-capsule',
+          isSelected ? 'is-active' : '',
+          isDone ? 'is-done' : '',
+          !isDone && isPlanned ? 'is-planned' : '',
+          isCurrentToday ? 'is-today' : ''
+        ].filter(Boolean).join(' ');
+
+        return el('button', {
+          type: 'button',
+          className: cls,
+          role: 'tab',
+          'aria-selected': isSelected ? 'true' : 'false',
+          'aria-label': getDayLabel(day.id, lang),
+          onClick: () => {
+            if (selectedDayId === day.id) return;
+            hapticTap(10);
+            selectedDayId = day.id;
+            render();
+          }
+        }, [
+          el('span', { className: 'day-capsule-dot', 'aria-hidden': 'true' },
+            (isDone || isSelected) ? svgIcon('check', 13) : null
+          ),
+          el('span', { className: 'day-capsule-letter', text: lang === 'en' ? day.letterEn : day.letterAr })
+        ]);
+      }))
+    ]);
+    wrap.appendChild(weekCard);
+
+    /* ── 3. SUMMARY 2×2 BENTO GRID ── */
+    const dur = formatCompactDuration(period.weekDurationSec);
+    const vol = formatCompactVolume(period.weekVolumeKg, lang);
+    const benchPr = prs.bench ? String(prs.bench) : '—';
+    const chevronIcon = lang === 'ar' ? 'chevronLeft' : 'chevronRight';
+
+    wrap.appendChild(el('div', { className: 'section-bar stagger-item stagger-3' }, [
+      el('h2', { className: 'section-bar-title', text: t(lang, 'today.summary') }),
+      el('button', {
+        type: 'button',
+        className: 'section-bar-link',
+        onClick: () => {
+          hapticTap(10);
+          navigate('progress');
+        }
+      }, [
+        el('span', { text: t(lang, 'today.viewAll') }),
+        svgIcon(chevronIcon, 14)
+      ])
     ]));
 
-    // ── Starter plans ────────────────────────────────────────────────
-    wrap.appendChild(el('section', { className: 'quest-templates' }, [
-      el('div', { className: 'quest-panel-head' }, [
-        el('h2', { className: 'quest-panel-title', text: t(lang, 'today.quickPlansTitle') }),
-        el('button', { type: 'button', className: 'btn btn-ghost btn-sm', onClick: () => navigate('planner', { plannerTab: 'templates' }) },
-          [el('span', { text: t(lang, 'today.viewAllPlans') })])
+    const hUnit = lang === 'ar' ? 'س ' : 'h ';
+    const mUnit = lang === 'ar' ? 'د' : 'm';
+    const durationDisplay = dur.h > 0
+      ? [
+          el('span', { text: String(dur.h) }),
+          el('span', { className: 'bento-unit', text: hUnit }),
+          el('span', { text: String(dur.m) }),
+          el('span', { className: 'bento-unit', text: mUnit })
+        ]
+      : [
+          el('span', { text: String(dur.m) }),
+          el('span', { className: 'bento-unit', text: mUnit })
+        ];
+
+    const bentoGrid = el('section', { className: 'bento-grid stagger-item stagger-4' }, [
+      // Tile 1: Duration
+      el('button', {
+        type: 'button',
+        className: 'glass-card bento-tile',
+        onClick: () => navigate('progress')
+      }, [
+        el('span', { className: 'bento-label', text: t(lang, 'today.duration') }),
+        el('div', { className: 'bento-value-row' }, [
+          svgIcon('clock', 20, 'bento-icon'),
+          el('span', { className: 'bento-val tabular-nums' }, durationDisplay)
+        ])
       ]),
-      el('div', { className: 'quick-templates-row' }, STARTER_TEMPLATES.map((tpl) =>
-        el('button', { type: 'button', className: 'quick-tpl-card', onClick: () => applyTemplateQuick(tpl.id) }, [
-          el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, [
-            el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
-              el('span', { className: tpl.mode === 'home' ? 'tag tag-success' : 'tag tag-accent', text: t(lang, tpl.mode === 'home' ? 'planner.modeHomeBadge' : 'planner.modeGymBadge') }),
-              el('span', { className: 'tag tabular-nums', text: t(lang, 'planner.daysPerWeek', { count: tpl.daysPerWeek }) })
-            ]),
-            el('span', { className: 'quick-tpl-title', text: lang === 'en' ? tpl.titleEn : tpl.titleAr }),
-            el('span', { className: 'quick-tpl-meta', text: lang === 'en' ? tpl.levelEn : tpl.levelAr })
+
+      // Tile 2: Signature Electric Azure Volume Load Tile
+      el('button', {
+        type: 'button',
+        className: 'azure-card bento-tile',
+        onClick: () => navigate('progress')
+      }, [
+        el('span', { className: 'bento-label', text: t(lang, 'today.volumeLoad') }),
+        el('div', { className: 'bento-value-row' }, [
+          svgIcon('dumbbell', 20, 'bento-icon'),
+          el('span', { className: 'bento-val tabular-nums' }, [
+            el('span', { text: period.weekVolumeKg > 0 ? vol.val : String(stats.totalSets) }),
+            el('span', {
+              className: 'bento-unit',
+              text: period.weekVolumeKg > 0 ? vol.unit : (lang === 'ar' ? 'مج' : 'sets')
+            })
+          ])
+        ])
+      ]),
+
+      // Tile 3: Bench PR
+      el('button', {
+        type: 'button',
+        className: 'glass-card bento-tile',
+        onClick: () => navigate('progress')
+      }, [
+        el('span', { className: 'bento-label', text: t(lang, 'today.prBench') }),
+        el('div', { className: 'bento-value-row' }, [
+          svgIcon('trophy', 20, 'bento-icon'),
+          el('span', { className: 'bento-val tabular-nums' }, [
+            el('span', { text: benchPr }),
+            prs.bench ? el('span', { className: 'bento-unit', text: lang === 'ar' ? 'كغ' : 'kg' }) : null
+          ])
+        ])
+      ]),
+
+      // Tile 4: Streak
+      el('button', {
+        type: 'button',
+        className: 'glass-card bento-tile',
+        onClick: () => navigate('progress')
+      }, [
+        el('span', { className: 'bento-label', text: t(lang, 'today.streakDays') }),
+        el('div', { className: 'bento-value-row' }, [
+          svgIcon('bolt', 20, 'bento-icon is-azure'),
+          el('span', { className: 'bento-val tabular-nums' }, [
+            el('span', { text: String(streak) }),
+            el('span', { className: 'bento-unit', text: lang === 'ar' ? 'يوم' : 'd' })
+          ])
+        ])
+      ])
+    ]);
+    wrap.appendChild(bentoGrid);
+
+    /* ── 4. COMPACT SELECTED DAY EXERCISES PREVIEW ── */
+    if (selectedEntries.length > 0) {
+      wrap.appendChild(el('div', { className: 'section-bar stagger-item stagger-5' }, [
+        el('h2', {
+          className: 'section-bar-title',
+          text: `${t(lang, 'today.sessionExercises')} · ${formatExerciseCount(selectedEntries.length, lang)}`
+        }),
+        el('button', {
+          type: 'button',
+          className: 'section-bar-link',
+          onClick: () => navigate('planner', { plannerTab: 'day', dayId: selectedDayId })
+        }, [
+          el('span', { text: t(lang, 'today.editDay') }),
+          svgIcon(chevronIcon, 14)
+        ])
+      ]));
+
+      const list = el('div', { className: 'today-ex-list stagger-item stagger-6' }, selectedEntries.slice(0, 5).map((entry) => {
+        const thumb = el('div', { className: 'ex-badge-box' });
+        populateMediaStage(thumb, {
+          gifUrl: entry.gifUrl,
+          alt: entry.name,
+          groupId: entry.groupId,
+          compact: true
+        });
+        return el('button', {
+          type: 'button',
+          className: 'glass-card compact-ex-row tap-press',
+          onClick: () => openExerciseModal(entry, { defaultDayId: selectedDayId })
+        }, [
+          thumb,
+          el('div', { className: 'ex-row-info' }, [
+            el('div', {
+              className: 'ex-row-title',
+              text: lang === 'ar' ? (entry.nameAr || entry.name) : entry.name
+            }),
+            el('div', {
+              className: 'ex-row-sub font-en',
+              text: lang === 'ar' ? entry.name : formatSetCount(entry.sets, lang)
+            })
           ]),
-          el('span', { className: 'btn btn-secondary btn-sm btn-block', text: t(lang, 'planner.applyPlan') })
-        ])))
-    ]));
-
-    // credits for bundled body polygons (MIT)
-    wrap.appendChild(el('p', { className: 'quest-credits', text: 'Body map: react-body-highlighter (MIT)' }));
+          el('span', { className: 'ex-sets-pill tabular-nums', text: `${entry.sets} × ${entry.reps}` })
+        ]);
+      }));
+      wrap.appendChild(list);
+    }
 
     container.appendChild(wrap);
-  }
-
-  function splitTitle(split, lang) {
-    if (!split) return ['', ''];
-    const parts = split.split('+').map((s) => s.trim()).filter(Boolean);
-    if (parts.length >= 2) {
-      const a = parts[0].replace(/^(ال)/, '');
-      const b = (lang === 'ar' ? 'و' : '+ ') + parts[1].replace(/^(ال)/, '');
-      return [a, b];
-    }
-    return [parts[0], ''];
   }
 
   return { render };

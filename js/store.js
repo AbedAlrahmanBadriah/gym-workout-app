@@ -679,6 +679,58 @@ export function createStore(storageAdapter = getBrowserStorage()) {
         cursor.setDate(cursor.getDate() - 1);
       }
       return streak;
+    },
+
+    getLastPerformance(exerciseId) {
+      return getLastPerformance(exerciseId);
+    },
+
+    getPeriodStats(nowDate = new Date()) {
+      const now = nowDate instanceof Date ? nowDate : new Date(nowDate);
+      const startOfWeek = new Date(now);
+      startOfWeek.setHours(0, 0, 0, 0);
+      startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
+      const weekStartMs = startOfWeek.getTime();
+
+      const sevenDaysAgo = new Date(now);
+      sevenDaysAgo.setHours(0, 0, 0, 0);
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+      const last7Ms = sevenDaysAgo.getTime();
+
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const yearStart = new Date(now.getFullYear(), 0, 1).getTime();
+
+      let last7Sessions = 0;
+      let thisMonthSessions = 0;
+      let thisYearSessions = 0;
+      let weekDurationSec = 0;
+      let weekVolumeKg = 0;
+      let weekCompletedSets = 0;
+      const weekCompletedDayIds = new Set();
+
+      for (const h of state.history) {
+        const ts = Number(h.completedAt) || 0;
+        if (ts >= last7Ms) last7Sessions += 1;
+        if (ts >= monthStart) thisMonthSessions += 1;
+        if (ts >= yearStart) thisYearSessions += 1;
+        if (ts >= weekStartMs) {
+          weekDurationSec += Number(h.durationSec) || 0;
+          weekVolumeKg += Number(h.totalVolumeKg) || 0;
+          weekCompletedSets += Number(h.completedSets) || 0;
+          if (h.dayId) weekCompletedDayIds.add(h.dayId);
+        }
+      }
+
+      return {
+        last7Sessions,
+        thisMonthSessions,
+        thisYearSessions,
+        weekDurationSec,
+        weekVolumeKg,
+        weekCompletedSets,
+        totalSessions: state.history.length,
+        weekCompletedDayIds
+      };
     }
   };
 

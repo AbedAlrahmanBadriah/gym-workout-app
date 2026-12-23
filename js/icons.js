@@ -24,6 +24,12 @@ const ICONS = {
   volumeOn: ['M11 5 6 9H3v6h3l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M18.5 6a8.5 8.5 0 0 1 0 12'],
   volumeOff: ['M11 5 6 9H3v6h3l5 4V5z', 'm22 9-6 6', 'm16 9 6 6'],
   timer: ['M10 2h4', 'M12 14l3-3', 'M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16z'],
+  clock: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 7v5l3 2'],
+  activity: ['M3 12h4l3-7 4 14 3-7h4'],
+  bolt: ['M13 2 4 14h7l-1 8 10-12h-7l1-8z'],
+  chevronRight: ['m9 18 6-6-6-6'],
+  chevronLeft: ['m15 18-6-6 6-6'],
+  skipForward: ['M5 5l9 7-9 7V5z', 'M19 5v14'],
   minimize: ['M6 9l6 6 6-6'],
   info: ['M12 16v-4', 'M12 8h.01', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'],
   layers: ['M12 3 2 8l10 5 10-5-10-5z', 'm2 13 10 5 10-5', 'm2 18 10 5 10-5']
@@ -159,3 +165,41 @@ export function populateMediaStage(container, { gifUrl, alt, groupId, fallbackLa
 
   container.appendChild(img);
 }
+
+export function attachSheetSwipeToClose(panel, onClose) {
+  if (!panel || typeof onClose !== 'function') return;
+  let startY = 0;
+  let currentY = 0;
+  let dragging = false;
+
+  panel.addEventListener('touchstart', (ev) => {
+    if (panel.scrollTop > 0) return;
+    startY = ev.touches[0].clientY;
+    currentY = startY;
+    dragging = true;
+    panel.style.transition = 'none';
+  }, { passive: true });
+
+  panel.addEventListener('touchmove', (ev) => {
+    if (!dragging) return;
+    currentY = ev.touches[0].clientY;
+    const dy = Math.max(0, currentY - startY);
+    if (dy > 0) {
+      panel.style.transform = `translateY(${dy}px)`;
+    }
+  }, { passive: true });
+
+  panel.addEventListener('touchend', () => {
+    if (!dragging) return;
+    dragging = false;
+    const dy = Math.max(0, currentY - startY);
+    panel.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
+    if (dy > 95) {
+      panel.style.transform = 'translateY(100%)';
+      setTimeout(onClose, 220);
+    } else {
+      panel.style.transform = 'translateY(0)';
+    }
+  }, { passive: true });
+}
+

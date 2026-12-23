@@ -1,24 +1,28 @@
-// Tamrini Application Bootstrap, View Router, PWA Lifecycle, Theme & Language Switcher
+// Tamrini — Application Bootstrap, 4-Tab Liquid Glass Router, Ambient Glow & PWA Lifecycle
 
 import { store } from './store.js';
 import { t, applyDocumentLocale, formatDurationClock } from './i18n.js';
+import { getTemplateById } from './data/templates.js';
 import { el, clearNode, svgIcon } from './icons.js';
-import { initPWA, acquireWakeLock, releaseWakeLock } from './pwa.js';
+import { initPWA, acquireWakeLock, releaseWakeLock, hapticTap } from './pwa.js';
 import { createExerciseModal } from './views/exercise-modal.js';
 import { createTodayView } from './views/today.js';
 import { createExercisesView } from './views/exercises.js';
 import { createPlannerView } from './views/planner.js';
+import { createProgressView } from './views/progress.js';
 import { createWorkoutView } from './views/workout.js';
 
 let activeView = 'today';
 let miniClockInterval = null;
+let celebrateGlowTimer = null;
 
 const dom = {
+  header: document.getElementById('site-header'),
   skipLink: document.getElementById('skip-link'),
   brandBtn: document.getElementById('brand-btn'),
   brandTitle: document.getElementById('brand-title'),
-  brandTagline: document.getElementById('brand-tagline'),
   installAppBtn: document.getElementById('install-app-btn'),
+  quickAddBtn: document.getElementById('header-quick-add-btn'),
   langToggleBtn: document.getElementById('lang-toggle-btn'),
   langToggleLabel: document.getElementById('lang-toggle-label'),
   themeToggleBtn: document.getElementById('theme-toggle-btn'),
@@ -28,10 +32,13 @@ const dom = {
   headerLiveTime: document.getElementById('header-live-time'),
   desktopWeekBadge: document.getElementById('desktop-week-badge'),
   mobileWeekBadge: document.getElementById('mobile-week-badge'),
+  mobileNav: document.getElementById('mobile-nav'),
+  mobileNavCapsule: document.getElementById('mobile-nav-capsule'),
   navButtons: Array.from(document.querySelectorAll('[data-view]')),
   viewToday: document.getElementById('view-today'),
   viewExercises: document.getElementById('view-exercises'),
   viewPlanner: document.getElementById('view-planner'),
+  viewProgress: document.getElementById('view-progress'),
   viewWorkout: document.getElementById('view-workout'),
   miniWorkoutBar: document.getElementById('mini-workout-bar'),
   miniWorkoutResume: document.getElementById('mini-workout-resume'),
@@ -63,8 +70,16 @@ function showToast(message, isNeutral = false) {
 
   setTimeout(() => {
     toast.classList.add('is-leaving');
-    setTimeout(() => toast.remove(), 200);
-  }, 2600);
+    setTimeout(() => toast.remove(), 220);
+  }, 2400);
+}
+
+function pulseCelebrateGlow(durationMs = 4500) {
+  document.body.classList.add('glow-celebrate');
+  clearTimeout(celebrateGlowTimer);
+  celebrateGlowTimer = setTimeout(() => {
+    document.body.classList.remove('glow-celebrate');
+  }, durationMs);
 }
 
 const exerciseModal = createExerciseModal({
@@ -76,6 +91,7 @@ const exerciseModal = createExerciseModal({
 let todayView = null;
 let exercisesView = null;
 let plannerView = null;
+let progressView = null;
 let workoutView = null;
 let pwaController = null;
 
@@ -83,14 +99,14 @@ function applyTheme(theme) {
   const safe = theme === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', safe);
   if (dom.metaThemeColor) {
-    dom.metaThemeColor.setAttribute('content', safe === 'dark' ? '#0B0B0F' : '#F5F2EA');
+    dom.metaThemeColor.setAttribute('content', safe === 'dark' ? '#000000' : '#EEF4F9');
   }
   if (dom.metaAppleStatusBar) {
     dom.metaAppleStatusBar.setAttribute('content', safe === 'dark' ? 'black-translucent' : 'default');
   }
   if (dom.themeToggleIcon) {
     clearNode(dom.themeToggleIcon);
-    dom.themeToggleIcon.appendChild(svgIcon(safe === 'dark' ? 'sun' : 'moon', 18));
+    dom.themeToggleIcon.appendChild(svgIcon(safe === 'dark' ? 'sun' : 'moon', 17));
   }
 }
 
@@ -101,9 +117,8 @@ function syncChromeStrings() {
 
   if (dom.skipLink) dom.skipLink.textContent = t(lang, 'a11y.skip');
   if (dom.brandTitle) dom.brandTitle.textContent = t(lang, 'brand.title');
-  if (dom.brandTagline) dom.brandTagline.textContent = t(lang, 'brand.tagline');
   if (dom.installAppBtn) dom.installAppBtn.setAttribute('aria-label', t(lang, 'pwa.installAria'));
-  if (dom.langToggleLabel) dom.langToggleLabel.textContent = lang === 'ar' ? 'EN' : 'عربي';
+  if (dom.langToggleLabel) dom.langToggleLabel.textContent = lang === 'ar' ? 'EN' : 'ع';
   if (dom.langToggleBtn) dom.langToggleBtn.setAttribute('aria-label', t(lang, 'a11y.switchLang'));
   if (dom.themeToggleBtn) dom.themeToggleBtn.setAttribute('aria-label', t(lang, 'a11y.toggleTheme'));
   if (dom.headerLiveLabel) dom.headerLiveLabel.textContent = t(lang, 'nav.livePill');
@@ -120,6 +135,7 @@ function syncChromeStrings() {
   });
 
   syncMiniWorkoutBar();
+  syncNavCapsule(activeView);
 }
 
 function syncMiniWorkoutBar() {
@@ -164,6 +180,8 @@ function renderActiveView() {
     exercisesView.render();
   } else if (activeView === 'planner') {
     plannerView.render();
+  } else if (activeView === 'progress') {
+    progressView.render();
   } else if (activeView === 'workout') {
     if (!store.getActiveSession()) {
       navigate('today');
@@ -173,8 +191,20 @@ function renderActiveView() {
   }
 }
 
+function syncNavCapsule(viewName) {
+  const nav = dom.mobileNav;
+  const capsule = dom.mobileNavCapsule;
+  if (!nav || !capsule) return;
+  const active = nav.querySelector(`[data-view="${viewName}"]`) || nav.querySelector('[data-view="today"]');
+  if (!active) return;
+  requestAnimationFrame(() => {
+    capsule.style.width = `${active.offsetWidth}px`;
+    capsule.style.transform = `translateX(${active.offsetLeft}px)`;
+  });
+}
+
 function navigate(viewName, options = {}) {
-  if (!['today', 'exercises', 'planner', 'workout'].includes(viewName)) return;
+  if (!['today', 'exercises', 'planner', 'progress', 'workout'].includes(viewName)) return;
   if (viewName === 'workout' && !store.getActiveSession()) {
     viewName = 'today';
   }
@@ -182,20 +212,23 @@ function navigate(viewName, options = {}) {
   activeView = viewName;
   if (viewName === 'planner' && plannerView) {
     plannerView.setOptions(options);
-  } else if (viewName === 'exercises' && exercisesView && options.groupId) {
+  } else if (viewName === 'exercises' && exercisesView && (options.groupId || options.dayId)) {
     exercisesView.setOptions(options);
   }
 
-  // Keep phone screen awake during Live Workout Mode; release everywhere else
+  // Wake Lock & Dynamic Ambient Glow Mood
   if (viewName === 'workout') {
     acquireWakeLock();
+    document.body.classList.add('glow-workout');
   } else {
     releaseWakeLock();
+    document.body.classList.remove('glow-workout');
   }
 
   dom.viewToday.hidden = viewName !== 'today';
   dom.viewExercises.hidden = viewName !== 'exercises';
   dom.viewPlanner.hidden = viewName !== 'planner';
+  dom.viewProgress.hidden = viewName !== 'progress';
   dom.viewWorkout.hidden = viewName !== 'workout';
   document.body.classList.toggle('in-workout', viewName === 'workout');
 
@@ -212,24 +245,6 @@ function navigate(viewName, options = {}) {
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
-function syncNavCapsule(viewName) {
-  const nav = document.getElementById('mobile-nav');
-  if (!nav) return;
-  let capsule = nav.querySelector('.mobile-nav-capsule');
-  if (!capsule) {
-    capsule = document.createElement('span');
-    capsule.className = 'mobile-nav-capsule';
-    capsule.setAttribute('aria-hidden', 'true');
-    nav.prepend(capsule);
-  }
-  const active = nav.querySelector(`[data-view="${viewName}"]`) || nav.querySelector('[data-view="today"]');
-  if (!active) return;
-  requestAnimationFrame(() => {
-    capsule.style.width = `${active.offsetWidth}px`;
-    capsule.style.transform = `translateX(${active.offsetLeft - 6}px)`;
-  });
-}
-
 function startWorkout(dayId) {
   const { lang } = store.getPrefs();
   const existing = store.getActiveSession();
@@ -239,6 +254,7 @@ function startWorkout(dayId) {
   }
   const session = store.startSession(dayId);
   if (session) {
+    hapticTap(16);
     showToast(t(lang, 'toast.workoutStarted'));
     navigate('workout');
   }
@@ -248,7 +264,7 @@ function getInitialViewFromUrl() {
   try {
     const params = new URLSearchParams(window.location.search);
     const v = params.get('view');
-    if (v && ['today', 'exercises', 'planner'].includes(v)) return v;
+    if (v && ['today', 'exercises', 'planner', 'progress'].includes(v)) return v;
   } catch {
     // Ignore malformed query
   }
@@ -270,6 +286,17 @@ function init() {
     startWorkout,
     openExerciseModal: (ex, opts) => exerciseModal.open(ex, opts),
     applyTemplateQuick: (templateId) => {
+      const stats = store.getWeekStats();
+      if (stats.totalExercises === 0) {
+        const tpl = getTemplateById(templateId);
+        store.applyTemplate(templateId);
+        pulseCelebrateGlow(3200);
+        const { lang } = store.getPrefs();
+        const name = tpl ? (lang === 'en' ? tpl.titleEn : tpl.titleAr) : templateId;
+        showToast(t(lang, 'planner.planApplied', { name }));
+        renderActiveView();
+        return;
+      }
       navigate('planner', { plannerTab: 'templates' });
       plannerView.requestApplyTemplate(templateId);
     },
@@ -279,7 +306,8 @@ function init() {
   exercisesView = createExercisesView({
     container: dom.viewExercises,
     store,
-    openExerciseModal: (ex, opts) => exerciseModal.open(ex, opts)
+    openExerciseModal: (ex, opts) => exerciseModal.open(ex, opts),
+    showToast
   });
 
   plannerView = createPlannerView({
@@ -291,32 +319,63 @@ function init() {
     showToast
   });
 
-  workoutView = createWorkoutView({
-    container: dom.viewWorkout,
-    summaryRoot: dom.summaryModalRoot,
+  progressView = createProgressView({
+    container: dom.viewProgress,
     store,
     navigate,
     openExerciseModal: (ex, opts) => exerciseModal.open(ex, opts),
     showToast
   });
 
-  dom.brandBtn?.addEventListener('click', () => navigate('today'));
+  workoutView = createWorkoutView({
+    container: dom.viewWorkout,
+    summaryRoot: dom.summaryModalRoot,
+    store,
+    navigate,
+    openExerciseModal: (ex, opts) => exerciseModal.open(ex, opts),
+    showToast,
+    pulseCelebrateGlow
+  });
+
+  dom.brandBtn?.addEventListener('click', () => {
+    hapticTap(10);
+    navigate('today');
+  });
+
+  dom.quickAddBtn?.addEventListener('click', () => {
+    hapticTap(10);
+    navigate('exercises');
+  });
+
   dom.navButtons.forEach((btn) => {
-    btn.addEventListener('click', () => navigate(btn.dataset.view));
+    btn.addEventListener('click', () => {
+      hapticTap(10);
+      navigate(btn.dataset.view);
+    });
   });
 
   dom.headerLivePill?.addEventListener('click', () => navigate('workout'));
   dom.miniWorkoutResume?.addEventListener('click', () => navigate('workout'));
 
   dom.langToggleBtn?.addEventListener('click', () => {
+    hapticTap(10);
     const current = store.getPrefs().lang;
     store.updatePrefs({ lang: current === 'ar' ? 'en' : 'ar' });
   });
 
   dom.themeToggleBtn?.addEventListener('click', () => {
+    hapticTap(10);
     const current = store.getPrefs().theme;
     store.updatePrefs({ theme: current === 'dark' ? 'light' : 'dark' });
   });
+
+  window.addEventListener('scroll', () => {
+    if (dom.header) {
+      dom.header.classList.toggle('is-scrolled', window.scrollY > 12);
+    }
+  }, { passive: true });
+
+  window.addEventListener('resize', () => syncNavCapsule(activeView));
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && exerciseModal.isOpen()) {

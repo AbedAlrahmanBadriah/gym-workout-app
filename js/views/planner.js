@@ -1,4 +1,4 @@
-// Weekly Planner View — Day Editor, Full-Week Matrix & One-Tap Starter Plans Gallery
+// Weekly Planner View — Liquid Glass Day Editor, Full-Week Matrix & One-Tap Starter Splits
 
 import { DAYS, t, getDayLabel, formatExerciseCount, formatSetCount } from '../i18n.js';
 import { translateEquipment, translateMuscle } from '../data/exercises.js';
@@ -6,6 +6,7 @@ import { STARTER_TEMPLATES, getTemplateById } from '../data/templates.js';
 import { getTodayDayId } from '../store.js';
 import { el, clearNode, svgIcon, populateMediaStage } from '../icons.js';
 import { launchConfetti } from '../confetti.js';
+import { hapticTap } from '../pwa.js';
 
 export function createPlannerView({ container, store, navigate, startWorkout, openExerciseModal, showToast }) {
   const ui = {
@@ -15,11 +16,18 @@ export function createPlannerView({ container, store, navigate, startWorkout, op
     pendingTemplateId: null
   };
 
-  let suppressNextWeekRender = false;
-  let summaryExEl = null;
-  let summarySetsEl = null;
-  let summaryDaysEl = null;
-  let dayMetaEl = null;
+  let segWrap = null;
+  let segThumb = null;
+
+  function syncSegThumb() {
+    if (!segWrap || !segThumb) return;
+    const active = segWrap.querySelector('.segment-btn.is-active');
+    if (!active) return;
+    requestAnimationFrame(() => {
+      segThumb.style.width = `${active.offsetWidth}px`;
+      segThumb.style.transform = `translateX(${active.offsetLeft}px)`;
+    });
+  }
 
   function setOptions({ plannerTab, dayId } = {}) {
     if (plannerTab && ['day', 'week', 'templates'].includes(plannerTab)) {
@@ -30,22 +38,6 @@ export function createPlannerView({ container, store, navigate, startWorkout, op
     }
     ui.confirmClearDay = false;
     ui.pendingTemplateId = null;
-  }
-
-  function updateSummaryNumbersInPlace() {
-    const { lang } = store.getPrefs();
-    const stats = store.getWeekStats();
-    if (summaryExEl) summaryExEl.textContent = String(stats.totalExercises);
-    if (summarySetsEl) summarySetsEl.textContent = String(stats.totalSets);
-    if (summaryDaysEl) {
-      clearNode(summaryDaysEl);
-      summaryDaysEl.appendChild(document.createTextNode(String(stats.activeDays)));
-      summaryDaysEl.appendChild(el('span', { className: 'metric-denom', text: '/7' }));
-    }
-    if (dayMetaEl) {
-      const info = stats.perDay[ui.selectedDayId] || { count: 0, sets: 0 };
-      dayMetaEl.textContent = `${formatExerciseCount(info.count, lang)} · ${formatSetCount(info.sets, lang)}`;
-    }
   }
 
   function commitTemplateApply(templateId) {
@@ -75,92 +67,86 @@ export function createPlannerView({ container, store, navigate, startWorkout, op
   function buildDayView(lang, stats, todayId) {
     const wrap = el('div');
 
-    // 7-day interactive rail
-    const rail = el('div', { className: 'day-rail', role: 'tablist' }, DAYS.map((day) => {
+    // 7-day selector rail
+    wrap.appendChild(el('div', { className: 'day-rail', role: 'tablist' }, DAYS.map((day) => {
       const isActive = day.id === ui.selectedDayId;
-      const isToday = day.id === todayId;
       const info = stats.perDay[day.id] || { count: 0, sets: 0 };
-
       return el('button', {
         type: 'button',
         className: isActive ? 'day-tab is-active' : 'day-tab',
         role: 'tab',
         'aria-selected': isActive ? 'true' : 'false',
         onClick: () => {
+          hapticTap(8);
           ui.selectedDayId = day.id;
           ui.confirmClearDay = false;
           render();
         }
       }, [
-        el('span', { className: 'day-tab-name', text: getDayLabel(day.id, lang, true) }),
-        el('span', { className: 'day-tab-meta' }, info.count > 0
-          ? [el('span', { className: 'day-tab-dot' }), el('span', { text: String(info.count) })]
-          : [el('span', { text: '—' })]
-        ),
-        isToday ? el('span', { className: 'day-tab-today-bar', 'aria-hidden': 'true' }) : null
+        el('span', { className: 'day-tab-name', text: lang === 'en' ? day.letterEn : day.shortAr }),
+        el('span', { className: 'day-tab-count tabular-nums', text: info.count > 0 ? String(info.count) : '·' })
       ]);
-    }));
-
-    wrap.appendChild(rail);
+    })));
 
     const entries = store.getDay(ui.selectedDayId);
     const info = stats.perDay[ui.selectedDayId] || { count: 0, sets: 0 };
     const dayLabel = getDayLabel(ui.selectedDayId, lang);
 
-    dayMetaEl = el('span', {
-      className: 'card-subtitle',
-      text: `${formatExerciseCount(info.count, lang)} · ${formatSetCount(info.sets, lang)}`
-    });
-
-    const toolbarActions = [];
-    if (entries.length > 0) {
-      toolbarActions.push(el('button', {
-        type: 'button',
-        id: 'planner-start-day-btn',
-        className: 'btn btn-primary btn-sm',
-        onClick: () => startWorkout(ui.selectedDayId)
-      }, [svgIcon('play', 15), el('span', { text: t(lang, 'planner.startThisDay') })]));
-
-      toolbarActions.push(el('button', {
-        type: 'button',
-        className: 'btn btn-ghost-danger btn-sm',
-        onClick: () => {
-          ui.confirmClearDay = !ui.confirmClearDay;
-          render();
-        }
-      }, [svgIcon('trash', 15), el('span', { text: t(lang, 'planner.clearDay') })]));
-    }
-
-    wrap.appendChild(el('div', { className: 'day-toolbar' }, [
+    // Day toolbar
+    wrap.appendChild(el('div', { className: 'section-bar', style: 'margin-top:8px;' }, [
       el('div', {}, [
-        el('div', { className: 'day-toolbar-title' }, [
-          el('h2', { className: 'section-title', style: 'font-size:1.2rem;', text: dayLabel }),
+        el('div', { style: 'display:flex;align-items:center;gap:8px;' }, [
+          el('h2', { className: 'section-bar-title', text: dayLabel }),
           ui.selectedDayId === todayId
-            ? el('span', { className: 'tag tag-accent', text: t(lang, 'planner.todayBadge') })
+            ? el('span', { className: 'tag tag-azure', text: t(lang, 'planner.todayBadge') })
             : null
         ]),
-        dayMetaEl
+        el('p', {
+          className: 'page-sub',
+          text: `${formatExerciseCount(info.count, lang)} · ${formatSetCount(info.sets, lang)}`
+        })
       ]),
-      el('div', { className: 'day-toolbar-actions' }, toolbarActions)
+      el('div', { style: 'display:flex;align-items:center;gap:8px;' }, [
+        entries.length > 0
+          ? el('button', {
+              type: 'button',
+              id: 'planner-start-day-btn',
+              className: 'btn btn-primary btn-sm',
+              onClick: () => startWorkout(ui.selectedDayId)
+            }, [svgIcon('play', 13), el('span', { text: t(lang, 'planner.startThisDay') })])
+          : null,
+        entries.length > 0
+          ? el('button', {
+              type: 'button',
+              className: 'icon-btn',
+              'aria-label': t(lang, 'planner.clearDay'),
+              onClick: () => {
+                ui.confirmClearDay = !ui.confirmClearDay;
+                render();
+              }
+            }, svgIcon('trash', 16))
+          : null
+      ])
     ]));
 
     if (ui.confirmClearDay && entries.length > 0) {
-      wrap.appendChild(el('div', { className: 'confirm-bar', role: 'alert' }, [
-        el('span', { text: t(lang, 'planner.clearConfirm', { day: dayLabel }) }),
-        el('div', { className: 'confirm-bar-actions' }, [
+      wrap.appendChild(el('div', { className: 'confirm-banner' }, [
+        el('span', { style: 'font-size:0.86rem;font-weight:700;', text: t(lang, 'planner.clearConfirm', { day: dayLabel }) }),
+        el('div', { style: 'display:flex;gap:8px;' }, [
           el('button', {
             type: 'button',
             className: 'btn btn-danger btn-sm',
             text: t(lang, 'planner.confirmDelete'),
             onClick: () => {
-              ui.confirmClearDay = false;
               store.clearDay(ui.selectedDayId);
+              ui.confirmClearDay = false;
               showToast(t(lang, 'toast.dayCleared', { day: dayLabel }), true);
+              render();
             }
           }),
           el('button', {
             type: 'button',
-            className: 'btn btn-secondary btn-sm',
+            className: 'btn btn-glass btn-sm',
             text: t(lang, 'planner.cancel'),
             onClick: () => {
               ui.confirmClearDay = false;
@@ -172,36 +158,33 @@ export function createPlannerView({ container, store, navigate, startWorkout, op
     }
 
     if (!entries.length) {
-      wrap.appendChild(el('div', { className: 'empty-state' }, [
-        el('div', { className: 'empty-state-icon' }, svgIcon('calendar', 24)),
-        el('h3', { className: 'empty-state-title', text: t(lang, 'planner.emptyDayTitle', { day: dayLabel }) }),
-        el('p', { className: 'empty-state-desc', text: t(lang, 'planner.emptyDayDesc') }),
-        el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;' }, [
+      wrap.appendChild(el('div', { className: 'glass-card empty-state' }, [
+        el('div', { className: 'empty-state-icon' }, svgIcon('calendar', 22)),
+        el('h3', { className: 'section-bar-title', text: t(lang, 'planner.emptyDayTitle', { day: dayLabel }) }),
+        el('p', { className: 'page-sub', text: t(lang, 'planner.emptyDayDesc') }),
+        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;' }, [
           el('button', {
             type: 'button',
-            className: 'btn btn-primary',
-            onClick: () => navigate('exercises')
-          }, [svgIcon('dumbbell', 17), el('span', { text: t(lang, 'today.browseExercises') })]),
+            className: 'btn btn-primary btn-sm',
+            text: t(lang, 'today.browseExercises'),
+            onClick: () => navigate('exercises', { dayId: ui.selectedDayId })
+          }),
           el('button', {
             type: 'button',
-            className: 'btn btn-secondary',
+            className: 'btn btn-glass btn-sm',
+            text: t(lang, 'planner.tabTemplates'),
             onClick: () => {
               ui.tab = 'templates';
               render();
             }
-          }, [svgIcon('sparkles', 17), el('span', { text: t(lang, 'today.pickStarterPlan') })])
+          })
         ])
       ]));
       return wrap;
     }
 
-    const listEl = el('div', { className: 'planner-list' }, entries.map((entry, idx) => {
-      const thumb = el('button', {
-        type: 'button',
-        className: 'planner-thumb',
-        'aria-label': entry.name,
-        onClick: () => openExerciseModal(entry, { defaultDayId: ui.selectedDayId })
-      });
+    wrap.appendChild(el('div', { className: 'today-ex-list' }, entries.map((entry, idx) => {
+      const thumb = el('div', { className: 'ex-badge-box' });
       populateMediaStage(thumb, {
         gifUrl: entry.gifUrl,
         alt: entry.name,
@@ -209,53 +192,15 @@ export function createPlannerView({ container, store, navigate, startWorkout, op
         compact: true
       });
 
-      const setsInput = el('input', {
-        type: 'number',
-        className: 'stepper-input tabular-nums',
-        min: '1',
-        max: '30',
-        value: String(entry.sets),
-        inputmode: 'numeric',
-        'aria-label': t(lang, 'modal.sets')
-      });
-
-      const commitSets = (nextVal) => {
-        const clean = Math.max(1, Math.min(30, parseInt(nextVal, 10) || 1));
-        setsInput.value = String(clean);
-        suppressNextWeekRender = true;
-        store.updateEntry(ui.selectedDayId, entry.entryId, { sets: clean });
-        suppressNextWeekRender = false;
-        updateSummaryNumbersInPlace();
-      };
-
-      setsInput.addEventListener('change', () => commitSets(setsInput.value));
-
-      const repsInput = el('input', {
-        type: 'text',
-        className: 'input-field reps-input tabular-nums',
-        dir: 'ltr',
-        value: entry.reps,
-        maxlength: '20',
-        'aria-label': t(lang, 'modal.reps'),
-        onChange: (ev) => {
-          const clean = ev.target.value.trim() || '10';
-          ev.target.value = clean;
-          suppressNextWeekRender = true;
-          store.updateEntry(ui.selectedDayId, entry.entryId, { reps: clean });
-          suppressNextWeekRender = false;
-          updateSummaryNumbersInPlace();
-        }
-      });
-
       const moveSelect = el('select', {
-        className: 'select-field move-select',
+        className: 'select-pill',
         'aria-label': t(lang, 'planner.moveTo'),
         onChange: (ev) => {
-          const toDay = ev.target.value;
-          if (!toDay) return;
-          if (store.moveEntry(ui.selectedDayId, toDay, entry.entryId)) {
-            showToast(t(lang, 'toast.moved', { day: getDayLabel(toDay, lang) }), true);
-          }
+          const target = ev.target.value;
+          if (!target || target === ui.selectedDayId) return;
+          store.moveEntry(ui.selectedDayId, target, entry.entryId);
+          showToast(t(lang, 'toast.moved', { day: getDayLabel(target, lang) }));
+          render();
         }
       }, [
         el('option', { value: '', text: t(lang, 'planner.moveTo') }),
@@ -264,168 +209,170 @@ export function createPlannerView({ container, store, navigate, startWorkout, op
         )
       ]);
 
-      return el('article', { className: 'planner-row', dataset: { entryId: entry.entryId } }, [
-        el('div', { className: 'planner-row-main' }, [
+      return el('article', {
+        className: 'glass-card planner-entry-card stagger-item',
+        style: `animation-delay:${Math.min(idx, 8) * 30}ms;`
+      }, [
+        el('div', { className: 'planner-entry-head' }, [
           thumb,
-          el('div', { className: 'planner-row-copy' }, [
-            el('button', {
-              type: 'button',
-              className: 'planner-row-title font-en',
-              text: entry.name,
-              onClick: () => openExerciseModal(entry, { defaultDayId: ui.selectedDayId })
-            }),
-            lang === 'ar' && entry.nameAr && entry.nameAr !== entry.name
-              ? el('span', { className: 'exercise-title-ar', text: entry.nameAr })
-              : null,
-            el('div', { className: 'exercise-tags' }, [
-              entry.equipments[0] ? el('span', { className: 'tag tag-accent', text: translateEquipment(entry.equipments[0], lang) }) : null,
-              entry.targetMuscles[0] ? el('span', { className: 'tag', text: translateMuscle(entry.targetMuscles[0], lang) }) : null
-            ])
-          ])
-        ]),
-        el('div', { className: 'planner-row-controls' }, [
-          el('div', { className: 'control-group' }, [
-            el('div', { className: 'field-stack' }, [
-              el('span', { className: 'field-caption', text: t(lang, 'modal.sets') }),
-              el('div', { className: 'stepper' }, [
-                el('button', {
-                  type: 'button',
-                  className: 'stepper-btn',
-                  'aria-label': '-',
-                  onClick: () => commitSets((parseInt(setsInput.value, 10) || entry.sets) - 1)
-                }, svgIcon('minus', 14)),
-                setsInput,
-                el('button', {
-                  type: 'button',
-                  className: 'stepper-btn',
-                  'aria-label': '+',
-                  onClick: () => commitSets((parseInt(setsInput.value, 10) || entry.sets) + 1)
-                }, svgIcon('plus', 14))
-              ])
-            ]),
-            el('div', { className: 'field-stack' }, [
-              el('span', { className: 'field-caption', text: t(lang, 'modal.reps') }),
-              repsInput
-            ])
+          el('button', {
+            type: 'button',
+            className: 'ex-row-info',
+            style: 'text-align:start;',
+            onClick: () => openExerciseModal(entry, { defaultDayId: ui.selectedDayId })
+          }, [
+            el('div', { className: 'ex-row-title', text: lang === 'ar' ? (entry.nameAr || entry.name) : entry.name }),
+            el('div', {
+              className: 'ex-row-sub',
+              text: `${translateMuscle(entry.targetMuscles?.[0] || '', lang)} · ${translateEquipment(entry.equipments?.[0] || '', lang)}`
+            })
           ]),
-          el('div', { className: 'row-actions' }, [
-            moveSelect,
+          el('button', {
+            type: 'button',
+            className: 'icon-btn',
+            style: 'width:34px;height:34px;color:var(--danger);',
+            'aria-label': t(lang, 'planner.remove'),
+            onClick: () => {
+              hapticTap(10);
+              store.removeEntry(ui.selectedDayId, entry.entryId);
+              showToast(t(lang, 'toast.removed'), true);
+              render();
+            }
+          }, svgIcon('trash', 15))
+        ]),
+        el('div', { className: 'planner-entry-controls' }, [
+          // Sets Stepper
+          el('div', { className: 'stepper-group' }, [
             el('button', {
               type: 'button',
-              className: 'icon-btn row-action-btn',
-              'aria-label': t(lang, 'planner.moveUp'),
-              disabled: idx === 0,
-              onClick: () => store.reorderEntry(ui.selectedDayId, entry.entryId, -1)
-            }, svgIcon('arrowUp', 16)),
-            el('button', {
-              type: 'button',
-              className: 'icon-btn row-action-btn',
-              'aria-label': t(lang, 'planner.moveDown'),
-              disabled: idx === entries.length - 1,
-              onClick: () => store.reorderEntry(ui.selectedDayId, entry.entryId, 1)
-            }, svgIcon('arrowDown', 16)),
-            el('button', {
-              type: 'button',
-              className: 'icon-btn row-action-btn is-danger',
-              'aria-label': t(lang, 'planner.remove'),
+              className: 'stepper-mini-btn',
+              text: '−',
               onClick: () => {
-                store.removeEntry(ui.selectedDayId, entry.entryId);
-                showToast(t(lang, 'toast.removed'), true);
+                hapticTap(8);
+                store.updateEntry(ui.selectedDayId, entry.entryId, { sets: Math.max(1, entry.sets - 1) });
+                render();
               }
-            }, svgIcon('trash', 16))
+            }),
+            el('span', { className: 'tabular-nums', style: 'font-size:0.82rem;font-weight:800;min-width:44px;text-align:center;', text: `${entry.sets} ${lang === 'ar' ? 'مج' : 'sets'}` }),
+            el('button', {
+              type: 'button',
+              className: 'stepper-mini-btn',
+              text: '+',
+              onClick: () => {
+                hapticTap(8);
+                store.updateEntry(ui.selectedDayId, entry.entryId, { sets: Math.min(20, entry.sets + 1) });
+                render();
+              }
+            })
+          ]),
+          // Reps Input
+          el('div', { className: 'stepper-group' }, [
+            el('span', { className: 'page-sub', style: 'margin:0;padding-inline:4px;', text: t(lang, 'modal.reps') }),
+            el('input', {
+              type: 'text',
+              className: 'stepper-input tabular-nums',
+              value: String(entry.reps),
+              onChange: (ev) => {
+                store.updateEntry(ui.selectedDayId, entry.entryId, { reps: ev.target.value || '10' });
+              }
+            })
+          ]),
+          // Reorder + Move
+          el('div', { style: 'display:flex;align-items:center;gap:5px;' }, [
+            el('button', {
+              type: 'button',
+              className: 'stepper-mini-btn',
+              disabled: idx === 0,
+              'aria-label': t(lang, 'planner.moveUp'),
+              onClick: () => {
+                store.reorderEntry(ui.selectedDayId, entry.entryId, -1);
+                render();
+              }
+            }, svgIcon('arrowUp', 14)),
+            el('button', {
+              type: 'button',
+              className: 'stepper-mini-btn',
+              disabled: idx === entries.length - 1,
+              'aria-label': t(lang, 'planner.moveDown'),
+              onClick: () => {
+                store.reorderEntry(ui.selectedDayId, entry.entryId, 1);
+                render();
+              }
+            }, svgIcon('arrowDown', 14)),
+            moveSelect
           ])
         ])
       ]);
-    }));
+    })));
 
-    wrap.appendChild(listEl);
     return wrap;
   }
 
-  function buildWeekMatrix(lang, stats, todayId) {
-    const week = store.getWeek();
-    return el('div', { className: 'week-matrix-grid' }, DAYS.map((day) => {
-      const entries = week[day.id] || [];
+  function buildWeekView(lang, stats, todayId) {
+    return el('div', { className: 'week-matrix' }, DAYS.map((day, idx) => {
+      const entries = store.getDay(day.id);
       const info = stats.perDay[day.id] || { count: 0, sets: 0 };
       const isToday = day.id === todayId;
+      const splitLabel = store.getDaySplitLabel(day.id, lang);
 
-      const body = entries.length === 0
-        ? el('p', { className: 'card-subtitle', text: t(lang, 'planner.restDayLabel') })
-        : el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, [
-            el('ul', { className: 'week-day-list' }, entries.slice(0, 5).map((item) =>
-              el('li', { className: 'week-day-item' }, [
-                el('span', { className: 'week-day-item-name font-en', text: item.name }),
-                el('span', { className: 'week-day-item-rx', dir: 'ltr', text: `${item.sets}×${item.reps}` })
-              ])
-            )),
-            entries.length > 5
-              ? el('span', {
-                  className: 'results-meta tabular-nums',
-                  text: t(lang, 'today.moreExercises', { count: entries.length - 5 })
-                })
-              : null
-          ]);
-
-      return el('div', { className: isToday ? 'week-day-card is-today' : 'week-day-card' }, [
-        el('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, [
-          el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' }, [
-            el('div', { style: 'display:flex;align-items:center;gap:6px;' }, [
-              el('strong', { text: getDayLabel(day.id, lang) }),
-              isToday ? el('span', { className: 'tag tag-accent', text: t(lang, 'planner.todayBadge') }) : null
-            ]),
-            el('span', {
-              className: info.count > 0 ? 'tag tag-success tabular-nums' : 'tag',
-              text: info.count > 0 ? `${info.count} · ${formatSetCount(info.sets, lang)}` : '—'
+      return el('div', {
+        className: `${isToday ? 'azure-card' : 'glass-card'} planner-entry-card tap-press stagger-item`,
+        style: `animation-delay:${idx * 28}ms;cursor:pointer;`,
+        onClick: () => {
+          hapticTap(10);
+          ui.selectedDayId = day.id;
+          ui.tab = 'day';
+          render();
+        }
+      }, [
+        el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' }, [
+          el('div', {}, [
+            el('div', { style: 'font-size:1rem;font-weight:800;', text: getDayLabel(day.id, lang) }),
+            el('div', {
+              style: `font-size:0.76rem;opacity:${isToday ? '0.88' : '0.6'};margin-top:2px;`,
+              text: entries.length ? (splitLabel || formatExerciseCount(info.count, lang)) : t(lang, 'planner.restDayLabel')
             })
           ]),
-          body
-        ]),
-        el('div', { style: 'display:flex;gap:8px;margin-top:4px;' }, [
-          el('button', {
-            type: 'button',
-            className: 'btn btn-secondary btn-sm',
-            style: 'flex:1;',
-            text: t(lang, 'today.editDay'),
-            onClick: () => {
-              ui.selectedDayId = day.id;
-              ui.tab = 'day';
-              render();
-            }
-          }),
           entries.length > 0
-            ? el('button', {
-                type: 'button',
-                className: 'btn btn-primary btn-sm',
-                'aria-label': `${t(lang, 'planner.startThisDay')} — ${getDayLabel(day.id, lang)}`,
-                title: t(lang, 'planner.startThisDay'),
-                onClick: () => startWorkout(day.id)
-              }, [svgIcon('play', 14)])
+            ? el('span', {
+                className: isToday ? 'tag' : 'tag tag-azure',
+                style: isToday ? 'background:rgba(255,255,255,0.22);color:#fff;border-color:rgba(255,255,255,0.35);' : '',
+                text: `${info.sets} ${lang === 'ar' ? 'مج' : 'sets'}`
+              })
             : null
-        ])
+        ]),
+        entries.length > 0
+          ? el('div', { style: 'display:flex;flex-wrap:wrap;gap:5px;' }, entries.slice(0, 4).map((e) =>
+              el('span', {
+                className: 'tag',
+                style: isToday ? 'background:rgba(0,0,0,0.18);color:#fff;border-color:rgba(255,255,255,0.2);' : '',
+                text: lang === 'ar' ? (e.nameAr || e.name) : e.name
+              })
+            ))
+          : null
       ]);
     }));
   }
 
-  function buildTemplatesGallery(lang) {
-    const wrap = el('div');
+  function buildTemplatesView(lang) {
+    const wrap = el('div', { className: 'week-matrix' });
 
     if (ui.pendingTemplateId) {
-      const pendingTpl = getTemplateById(ui.pendingTemplateId);
-      if (pendingTpl) {
-        const name = lang === 'en' ? pendingTpl.titleEn : pendingTpl.titleAr;
-        wrap.appendChild(el('div', { className: 'confirm-bar is-accent', role: 'alert' }, [
-          el('span', { text: t(lang, 'planner.replaceConfirm', { name }) }),
-          el('div', { className: 'confirm-bar-actions' }, [
+      const pending = getTemplateById(ui.pendingTemplateId);
+      if (pending) {
+        const name = lang === 'en' ? pending.titleEn : pending.titleAr;
+        wrap.appendChild(el('div', { className: 'confirm-banner', style: 'grid-column:1 / -1;' }, [
+          el('span', { style: 'font-size:0.86rem;font-weight:700;', text: t(lang, 'planner.replaceConfirm', { name }) }),
+          el('div', { style: 'display:flex;gap:8px;' }, [
             el('button', {
               type: 'button',
-              id: 'confirm-replace-plan-btn',
               className: 'btn btn-primary btn-sm',
               text: t(lang, 'planner.confirmReplace'),
-              onClick: () => commitTemplateApply(ui.pendingTemplateId)
+              onClick: () => commitTemplateApply(pending.id)
             }),
             el('button', {
               type: 'button',
-              className: 'btn btn-secondary btn-sm',
+              className: 'btn btn-glass btn-sm',
               text: t(lang, 'planner.cancel'),
               onClick: () => {
                 ui.pendingTemplateId = null;
@@ -437,127 +384,107 @@ export function createPlannerView({ container, store, navigate, startWorkout, op
       }
     }
 
-    const grid = el('div', { className: 'templates-grid' }, STARTER_TEMPLATES.map((tpl) => {
-      const scheduleRows = Object.entries(tpl.days).map(([dayId, info]) =>
-        el('div', { className: 'template-day-row' }, [
-          el('span', { className: 'template-day-name', text: getDayLabel(dayId, lang) }),
-          el('span', { className: 'template-day-focus', text: lang === 'en' ? info.focusEn : info.focusAr }),
-          el('span', { className: 'template-day-count', text: formatExerciseCount(info.items.length, lang) })
-        ])
-      );
-
-      return el('article', { className: 'template-card', dataset: { templateId: tpl.id } }, [
-        el('div', { className: 'template-card-top' }, [
-          el('div', { className: 'template-badges' }, [
-            el('span', {
-              className: tpl.mode === 'home' ? 'tag tag-success' : 'tag tag-accent',
-              text: t(lang, tpl.mode === 'home' ? 'planner.modeHomeBadge' : 'planner.modeGymBadge')
-            }),
-            el('span', {
-              className: 'tag tabular-nums',
-              text: t(lang, 'planner.daysPerWeek', { count: tpl.daysPerWeek })
-            }),
-            el('span', {
-              className: 'tag',
-              text: lang === 'en' ? tpl.levelEn : tpl.levelAr
-            })
-          ]),
-          el('h3', { className: 'template-title', text: lang === 'en' ? tpl.titleEn : tpl.titleAr }),
-          el('p', { className: 'template-desc', text: lang === 'en' ? tpl.descEn : tpl.descAr }),
-          el('div', { className: 'template-schedule' }, scheduleRows)
+    STARTER_TEMPLATES.forEach((tpl, idx) => {
+      wrap.appendChild(el('article', {
+        className: 'glass-card template-card stagger-item',
+        style: `animation-delay:${idx * 40}ms;`
+      }, [
+        el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' }, [
+          el('span', {
+            className: 'tag tag-azure',
+            text: tpl.mode === 'home' ? t(lang, 'planner.modeHomeBadge') : t(lang, 'planner.modeGymBadge')
+          }),
+          el('span', {
+            className: 'page-sub tabular-nums',
+            style: 'margin:0;',
+            text: t(lang, 'planner.daysPerWeek', { count: tpl.daysPerWeek })
+          })
+        ]),
+        el('div', {}, [
+          el('h3', { className: 'section-bar-title', text: lang === 'en' ? tpl.titleEn : tpl.titleAr }),
+          el('p', { className: 'page-sub', text: lang === 'en' ? tpl.subtitleEn : tpl.subtitleAr })
         ]),
         el('button', {
           type: 'button',
-          className: 'btn btn-primary btn-block',
-          dataset: { applyTemplate: tpl.id },
-          onClick: () => requestApplyTemplate(tpl.id)
-        }, [svgIcon('sparkles', 17), el('span', { text: t(lang, 'planner.applyPlan') })])
-      ]);
-    }));
+          className: 'btn btn-primary btn-sm btn-block',
+          text: t(lang, 'planner.applyPlan'),
+          onClick: () => {
+            hapticTap(12);
+            requestApplyTemplate(tpl.id);
+          }
+        })
+      ]));
+    });
 
-    wrap.appendChild(grid);
     return wrap;
   }
 
   function render() {
-    if (suppressNextWeekRender) return;
     clearNode(container);
-
     const { lang } = store.getPrefs();
     const stats = store.getWeekStats();
     const todayId = getTodayDayId();
 
-    const wrap = el('div', { className: 'container animate-in' });
+    const wrap = el('div', { className: 'container' });
 
-    const tabs = el('div', { className: 'segmented', role: 'tablist' }, [
-      { id: 'day', key: 'planner.tabDay', icon: 'calendar' },
-      { id: 'week', key: 'planner.tabWeek', icon: 'layers' },
-      { id: 'templates', key: 'planner.tabTemplates', icon: 'sparkles' }
-    ].map((tabItem) =>
-      el('button', {
-        type: 'button',
-        id: `planner-tab-${tabItem.id}`,
-        className: ui.tab === tabItem.id ? 'segmented-btn is-active' : 'segmented-btn',
-        role: 'tab',
-        'aria-selected': ui.tab === tabItem.id ? 'true' : 'false',
-        onClick: () => {
-          ui.tab = tabItem.id;
-          ui.confirmClearDay = false;
-          render();
-        }
-      }, [svgIcon(tabItem.icon, 15), el('span', { text: t(lang, tabItem.key) })])
-    ));
-
-    wrap.appendChild(el('div', { className: 'view-header' }, [
-      el('div', { className: 'view-header-copy' }, [
-        el('h1', { className: 'page-heading', text: t(lang, 'planner.title') }),
-        el('p', { className: 'page-lead', text: t(lang, 'planner.subtitle') })
-      ]),
-      tabs
-    ]));
-
-    if (!store.isPersisted()) {
-      wrap.appendChild(el('div', { className: 'confirm-bar', role: 'status' }, [
-        el('span', { text: t(lang, 'planner.storageNotice') })
-      ]));
-    }
-
-    summaryExEl = el('span', { className: 'metric-value tabular-nums', text: String(stats.totalExercises) });
-    summarySetsEl = el('span', { className: 'metric-value tabular-nums', text: String(stats.totalSets) });
-    summaryDaysEl = el('span', { className: 'metric-value tabular-nums is-accent' }, [
-      String(stats.activeDays),
-      el('span', { className: 'metric-denom', text: '/7' })
-    ]);
-
-    wrap.appendChild(el('div', { className: 'planner-summary-grid' }, [
-      el('div', { className: 'planner-summary-card' }, [
-        el('span', { className: 'metric-label', text: t(lang, 'planner.totalExercises') }),
-        summaryExEl
-      ]),
-      el('div', { className: 'planner-summary-card' }, [
-        el('span', { className: 'metric-label', text: t(lang, 'planner.totalSets') }),
-        summarySetsEl
-      ]),
-      el('div', { className: 'planner-summary-card' }, [
-        el('span', { className: 'metric-label', text: t(lang, 'planner.activeDays') }),
-        summaryDaysEl
+    wrap.appendChild(el('div', { className: 'page-head stagger-item stagger-1' }, [
+      el('div', {}, [
+        el('h1', { className: 'page-title', text: t(lang, 'planner.title') }),
+        el('p', { className: 'page-sub', text: t(lang, 'planner.subtitle') })
       ])
     ]));
 
-    if (ui.tab === 'day') {
-      wrap.appendChild(buildDayView(lang, stats, todayId));
-    } else if (ui.tab === 'week') {
-      wrap.appendChild(buildWeekMatrix(lang, stats, todayId));
-    } else {
-      wrap.appendChild(buildTemplatesGallery(lang));
-    }
+    // 3 Glass Summary Stats
+    wrap.appendChild(el('div', { className: 'planner-stats-row stagger-item stagger-2' }, [
+      el('div', { className: 'glass-subcard planner-stat-box' }, [
+        el('div', { className: 'planner-stat-val tabular-nums', text: String(stats.totalExercises) }),
+        el('div', { className: 'planner-stat-lbl', text: t(lang, 'planner.totalExercises') })
+      ]),
+      el('div', { className: 'glass-subcard planner-stat-box' }, [
+        el('div', { className: 'planner-stat-val tabular-nums', text: String(stats.totalSets) }),
+        el('div', { className: 'planner-stat-lbl', text: t(lang, 'planner.totalSets') })
+      ]),
+      el('div', { className: 'glass-subcard planner-stat-box' }, [
+        el('div', { className: 'planner-stat-val tabular-nums', text: `${stats.activeDays}/7` }),
+        el('div', { className: 'planner-stat-lbl', text: t(lang, 'planner.activeDays') })
+      ])
+    ]));
+
+    // Sliding 3-way Segment Control
+    segThumb = el('span', { className: 'segment-thumb', 'aria-hidden': 'true' });
+    const tabs = [
+      { id: 'day', label: t(lang, 'planner.tabDay') },
+      { id: 'week', label: t(lang, 'planner.tabWeek') },
+      { id: 'templates', label: t(lang, 'planner.tabTemplates') }
+    ];
+    segWrap = el('div', { className: 'segment-control cols-3 stagger-item stagger-2', style: 'margin-bottom:14px;', role: 'tablist' }, [
+      segThumb,
+      ...tabs.map((tb) =>
+        el('button', {
+          type: 'button',
+          className: ui.tab === tb.id ? 'segment-btn is-active' : 'segment-btn',
+          role: 'tab',
+          'aria-selected': ui.tab === tb.id ? 'true' : 'false',
+          text: tb.label,
+          onClick: () => {
+            if (ui.tab === tb.id) return;
+            hapticTap(10);
+            ui.tab = tb.id;
+            ui.confirmClearDay = false;
+            render();
+          }
+        })
+      )
+    ]);
+    wrap.appendChild(segWrap);
+
+    if (ui.tab === 'day') wrap.appendChild(buildDayView(lang, stats, todayId));
+    else if (ui.tab === 'week') wrap.appendChild(buildWeekView(lang, stats, todayId));
+    else wrap.appendChild(buildTemplatesView(lang));
 
     container.appendChild(wrap);
+    syncSegThumb();
   }
 
-  return {
-    render,
-    setOptions,
-    requestApplyTemplate
-  };
+  return { render, setOptions, requestApplyTemplate };
 }

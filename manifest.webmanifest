@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#0B0B0F",
-  "theme_color": "#0B0B0F",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "dir": "rtl",
   "lang": "ar",
   "categories": ["health", "fitness", "lifestyle"],
@@ -48,8 +48,14 @@
     },
     {
       "name": "مخطط الأسبوع — Weekly Plan",
-      "short_name": "أسبوعي",
+      "short_name": "الأسبوع",
       "url": "/?view=planner",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "التقدّم والأداء — Progress",
+      "short_name": "التقدّم",
+      "url": "/?view=progress",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]

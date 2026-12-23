@@ -162,81 +162,81 @@ export function initPWA({ installBtn, installModalRoot, store, showToast }) {
         }, [svgIcon('plus', 18), el('span', { text: t(lang, 'pwa.installNow') })])
       : null;
 
-    const stepsList = el('ol', { className: 'install-steps' }, [
-      el('li', { className: 'install-step' }, [
-        el('span', { className: 'install-step-badge', text: '1' }),
-        el('div', { className: 'install-step-body' }, [
-          el('strong', { text: t(lang, 'pwa.iosStep1Title') }),
-          el('span', { text: t(lang, 'pwa.iosStep1Desc') })
+    const stepsList = el('ol', { style: 'list-style:none;padding:0;margin:14px 0;display:flex;flex-direction:column;gap:10px;' }, [
+      el('li', { className: 'glass-subcard', style: 'padding:12px 14px;display:flex;align-items:center;gap:12px;' }, [
+        el('span', { className: 'tag tag-azure tabular-nums', text: '1' }),
+        el('div', { style: 'flex:1;min-width:0;' }, [
+          el('div', { className: 'ex-row-title', text: t(lang, 'pwa.iosStep1Title') }),
+          el('div', { className: 'page-sub', text: t(lang, 'pwa.iosStep1Desc') })
         ]),
-        el('span', { className: 'install-step-icon' }, iosShareSvg())
+        el('span', { style: 'color:var(--azure-light);flex-shrink:0;' }, iosShareSvg())
       ]),
-      el('li', { className: 'install-step' }, [
-        el('span', { className: 'install-step-badge', text: '2' }),
-        el('div', { className: 'install-step-body' }, [
-          el('strong', { text: t(lang, 'pwa.iosStep2Title') }),
-          el('span', { text: t(lang, 'pwa.iosStep2Desc') })
+      el('li', { className: 'glass-subcard', style: 'padding:12px 14px;display:flex;align-items:center;gap:12px;' }, [
+        el('span', { className: 'tag tag-azure tabular-nums', text: '2' }),
+        el('div', { style: 'flex:1;min-width:0;' }, [
+          el('div', { className: 'ex-row-title', text: t(lang, 'pwa.iosStep2Title') }),
+          el('div', { className: 'page-sub', text: t(lang, 'pwa.iosStep2Desc') })
         ]),
-        el('span', { className: 'install-step-icon' }, svgIcon('plus', 18))
+        el('span', { style: 'color:var(--azure-light);flex-shrink:0;' }, svgIcon('plus', 18))
       ]),
-      el('li', { className: 'install-step' }, [
-        el('span', { className: 'install-step-badge', text: '3' }),
-        el('div', { className: 'install-step-body' }, [
-          el('strong', { text: t(lang, 'pwa.iosStep3Title') }),
-          el('span', { text: t(lang, 'pwa.iosStep3Desc') })
+      el('li', { className: 'glass-subcard', style: 'padding:12px 14px;display:flex;align-items:center;gap:12px;' }, [
+        el('span', { className: 'tag tag-azure tabular-nums', text: '3' }),
+        el('div', { style: 'flex:1;min-width:0;' }, [
+          el('div', { className: 'ex-row-title', text: t(lang, 'pwa.iosStep3Title') }),
+          el('div', { className: 'page-sub', text: t(lang, 'pwa.iosStep3Desc') })
         ]),
-        el('span', { className: 'install-step-icon is-success' }, svgIcon('check', 18))
+        el('span', { style: 'color:var(--emerald);flex-shrink:0;' }, svgIcon('check', 18))
       ])
     ]);
 
-    const dialog = el('div', {
-      className: 'modal-dialog is-compact',
+    const panel = el('div', {
+      className: 'sheet-panel',
       role: 'dialog',
       'aria-modal': 'true',
       'aria-labelledby': 'install-modal-title'
     }, [
-      el('div', { className: 'modal-head' }, [
-        el('span', { className: 'eyebrow', text: t(lang, 'pwa.modalEyebrow') }),
+      el('div', { className: 'sheet-grab-bar', 'aria-hidden': 'true' }),
+      el('div', { className: 'sheet-head' }, [
+        el('span', { className: 'tag tag-azure', text: t(lang, 'pwa.modalEyebrow') }),
         el('button', {
           type: 'button',
           className: 'icon-btn',
           'aria-label': t(lang, 'a11y.close'),
           onClick: closeModal
-        }, svgIcon('close', 20))
+        }, svgIcon('close', 18))
       ]),
-      el('div', { className: 'modal-body' }, [
-        el('div', { className: 'install-preview-row' }, [
-          el('img', {
-            src: 'icons/apple-touch-icon.png?v=20261223-quest-pwa',
-            alt: t(lang, 'brand.title'),
-            className: 'ios-squircle',
-            width: '64',
-            height: '64'
-          }),
-          el('div', { style: 'display:flex;flex-direction:column;gap:4px;' }, [
-            el('h2', { id: 'install-modal-title', className: 'section-title', style: 'font-size:1.2rem;', text: t(lang, 'pwa.modalTitle') }),
-            el('p', { className: 'card-subtitle', style: 'margin:0;', text: t(lang, 'pwa.modalSubtitle') })
-          ])
-        ]),
-        el('div', { className: 'install-perks' }, [
-          el('span', { className: 'tag tag-success' }, [svgIcon('check', 13), el('span', { text: t(lang, 'pwa.perkOffline') })]),
-          el('span', { className: 'tag tag-accent' }, [svgIcon('sparkles', 13), el('span', { text: t(lang, 'pwa.perkFullscreen') })]),
-          el('span', { className: 'tag tag-sky' }, [svgIcon('timer', 13), el('span', { text: t(lang, 'pwa.perkWakeLock') })])
-        ]),
-        primaryAction,
-        stepsList,
-        el('button', {
-          type: 'button',
-          className: 'btn btn-secondary btn-block',
-          onClick: closeModal
-        }, el('span', { text: t(lang, 'pwa.gotIt') }))
-      ])
+      el('div', { style: 'display:flex;align-items:center;gap:14px;margin-bottom:14px;' }, [
+        el('img', {
+          src: 'icons/apple-touch-icon.png?v=20261223-liquid',
+          alt: t(lang, 'brand.title'),
+          style: 'border-radius:16px;flex-shrink:0;',
+          width: '60',
+          height: '60'
+        }),
+        el('div', {}, [
+          el('h2', { id: 'install-modal-title', className: 'page-title', style: 'font-size:1.2rem;', text: t(lang, 'pwa.modalTitle') }),
+          el('p', { className: 'page-sub', text: t(lang, 'pwa.modalSubtitle') })
+        ])
+      ]),
+      el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;' }, [
+        el('span', { className: 'tag tag-emerald' }, [svgIcon('check', 13), el('span', { text: t(lang, 'pwa.perkOffline') })]),
+        el('span', { className: 'tag tag-azure' }, [svgIcon('sparkles', 13), el('span', { text: t(lang, 'pwa.perkFullscreen') })]),
+        el('span', { className: 'tag' }, [svgIcon('timer', 13), el('span', { text: t(lang, 'pwa.perkWakeLock') })])
+      ]),
+      primaryAction,
+      stepsList,
+      el('button', {
+        type: 'button',
+        className: 'btn btn-glass btn-block',
+        onClick: closeModal
+      }, el('span', { text: t(lang, 'pwa.gotIt') }))
     ]);
 
-    installModalRoot.appendChild(el('div', { className: 'modal-overlay', id: 'install-modal' }, [
-      el('div', { className: 'modal-backdrop', onClick: closeModal }),
-      dialog
-    ]));
+    const backdrop = el('div', { className: 'sheet-backdrop', id: 'install-modal' }, panel);
+    backdrop.addEventListener('click', (ev) => {
+      if (ev.target === backdrop) closeModal();
+    });
+    installModalRoot.appendChild(backdrop);
   }
 
   installBtn?.addEventListener('click', openInstallGuide);

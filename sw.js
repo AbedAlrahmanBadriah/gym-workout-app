@@ -2,7 +2,7 @@
 // Strategy: Network-First for App Shell (always picks up fresh GitHub deploys online,
 // falls back seamlessly to cached shell offline) + Cache-First for Exercise GIFs & Google Fonts.
 
-const SHELL_CACHE = 'tamrini-shell-20261223-quest-pwa';
+const SHELL_CACHE = 'tamrini-shell-20261223-liquid';
 const MEDIA_CACHE = 'tamrini-media-v1';
 
 const APP_SHELL = [
@@ -16,9 +16,9 @@ const APP_SHELL = [
   '/icons/icon-maskable-512.png',
   '/css/tokens.css',
   '/css/base.css',
+  '/css/animations.css',
   '/css/layout.css',
   '/css/components.css',
-  '/css/quest.css',
   '/js/main.js',
   '/js/store.js',
   '/js/i18n.js',
@@ -26,13 +26,13 @@ const APP_SHELL = [
   '/js/timer.js',
   '/js/pwa.js',
   '/js/bodymap.js',
-  '/js/pixel-scene.js',
   '/js/confetti.js',
   '/js/data/exercises.js',
   '/js/data/templates.js',
   '/js/views/today.js',
   '/js/views/exercises.js',
   '/js/views/planner.js',
+  '/js/views/progress.js',
   '/js/views/workout.js',
   '/js/views/exercise-modal.js'
 ];

@@ -134,7 +134,7 @@ function sanitizePRs(raw) {
 function sanitizePrefs(raw) {
   const prefs = {
     lang: 'ar',
-    theme: 'light',
+    theme: 'dark',
     restDurationSec: 90,
     soundEnabled: true
   };

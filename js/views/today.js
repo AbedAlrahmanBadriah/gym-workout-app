@@ -147,6 +147,20 @@ export function createTodayView({ container, store, navigate, startWorkout, appl
       ])
     ]));
 
+    // 1b. Subtle XP / level line, derived from real completed history
+    const allHistory = store.getHistory(200);
+    const totalCompletedSets = allHistory.reduce((sum, h) => sum + (h.completedSets || 0), 0);
+    const xp = totalCompletedSets * 10 + allHistory.length * 50;
+    const level = Math.floor(Math.sqrt(xp / 200)) + 1;
+    const levelFloorXp = Math.pow(level - 1, 2) * 200;
+    const levelCeilXp = Math.pow(level, 2) * 200;
+    const xpPct = Math.max(0, Math.min(100, Math.round(((xp - levelFloorXp) / Math.max(1, levelCeilXp - levelFloorXp)) * 100)));
+    wrap.appendChild(el('div', { className: 'xp-line', id: 'today-xp-line' }, [
+      el('span', { className: 'xp-level tabular-nums', text: `${t(lang, 'today.level')} ${level}` }),
+      el('span', { className: 'xp-track' }, el('span', { className: 'xp-fill', style: `width:${xpPct}%;` })),
+      el('span', { className: 'xp-value tabular-nums', text: `${xp} XP` })
+    ]));
+
     // 2. Interactive 7-Day Date Ribbon (Sun..Sat)
     const weekStart = new Date(now);
     weekStart.setHours(12, 0, 0, 0);
@@ -300,7 +314,7 @@ export function createTodayView({ container, store, navigate, startWorkout, appl
           svgIcon('play', 18),
           el('span', {
             text: isViewingToday
-              ? t(lang, 'today.startWorkout')
+              ? (lang === 'en' ? `Start ${splitTitle}` : `ابدأ تمرين ${splitTitle}`)
               : t(lang, 'today.startSelectedDay', { day: selectedDayLabel })
           })
         ]),
@@ -371,16 +385,47 @@ export function createTodayView({ container, store, navigate, startWorkout, appl
 
     const openMuscle = (groupId) => navigate('exercises', { groupId });
 
+    // Muscle recovery states from real history: today's plan = ready,
+    // trained <48h ago = recovering, >5 days / never = rested.
+    const lastTrainedAt = {};
+    for (const session of allHistory) {
+      for (const ex of session.exercises || []) {
+        if (!ex.groupId) continue;
+        const didWork = (ex.sets || []).some((s) => s.completed);
+        if (!didWork) continue;
+        if (!lastTrainedAt[ex.groupId] || session.completedAt > lastTrainedAt[ex.groupId]) {
+          lastTrainedAt[ex.groupId] = session.completedAt;
+        }
+      }
+    }
+    const muscleStates = {};
+    for (const g of MUSCLE_GROUPS) {
+      if (focusGroups.has(g.id)) muscleStates[g.id] = 'ready';
+      else if (lastTrainedAt[g.id] && now.getTime() - lastTrainedAt[g.id] < 48 * 3600 * 1000) muscleStates[g.id] = 'recovering';
+      else if (!lastTrainedAt[g.id] || now.getTime() - lastTrainedAt[g.id] > 5 * 24 * 3600 * 1000) muscleStates[g.id] = 'rested';
+      else if (weekGroups.has(g.id)) muscleStates[g.id] = 'week';
+      else muscleStates[g.id] = 'rested';
+    }
+    const stateLabels = {
+      ready: t(lang, 'today.bodyLegendDay'),
+      recovering: t(lang, 'today.muscleRecovering'),
+      rested: t(lang, 'today.muscleRested'),
+      week: t(lang, 'today.bodyLegendWeek')
+    };
+
     const bodySvg = buildInteractiveBodyMap({
-      focusGroups,
-      weekGroups,
+      states: muscleStates,
       labels: groupLabels,
+      stateLabels,
+      frontLabel: t(lang, 'today.bodyFront'),
+      backLabel: t(lang, 'today.bodyBack'),
       onSelectGroup: openMuscle
     });
 
     const bodyChips = MUSCLE_GROUPS.map((g) => {
-      const isFocus = focusGroups.has(g.id);
-      const isWeek = !isFocus && weekGroups.has(g.id);
+      const state = muscleStates[g.id];
+      const isFocus = state === 'ready';
+      const isWeek = state === 'week';
       return el('button', {
         type: 'button',
         className: 'bodymap-chip',
@@ -388,8 +433,9 @@ export function createTodayView({ container, store, navigate, startWorkout, appl
         onClick: () => openMuscle(g.id)
       }, [
         el('span', { className: 'bodymap-chip-left' }, [
-          el('span', { className: `zone-dot${isFocus ? ' is-focus' : (isWeek ? ' is-week' : '')}` }),
-          el('span', { text: groupLabels[g.id] })
+          el('span', { className: `zone-dot is-${state}` }),
+          el('span', { text: groupLabels[g.id] }),
+          el('span', { className: 'bodymap-chip-state', text: stateLabels[state] })
         ]),
         el('span', { style: 'color:var(--ink-muted);font-size:0.78rem;', text: lang === 'ar' ? '‹' : '›' })
       ]);
@@ -411,8 +457,9 @@ export function createTodayView({ container, store, navigate, startWorkout, appl
         el('div', { className: 'bodymap-pills' }, bodyChips)
       ]),
       el('div', { className: 'calendar-legend', style: 'margin-top:0;padding-top:10px;' }, [
-        el('span', { className: 'legend-item' }, [el('span', { className: 'zone-dot is-focus' }), el('span', { text: t(lang, 'today.bodyLegendDay') })]),
-        el('span', { className: 'legend-item' }, [el('span', { className: 'zone-dot is-week' }), el('span', { text: t(lang, 'today.bodyLegendWeek') })])
+        el('span', { className: 'legend-item' }, [el('span', { className: 'zone-dot is-ready' }), el('span', { text: t(lang, 'today.bodyLegendDay') })]),
+        el('span', { className: 'legend-item' }, [el('span', { className: 'zone-dot is-recovering' }), el('span', { text: t(lang, 'today.muscleRecovering') })]),
+        el('span', { className: 'legend-item' }, [el('span', { className: 'zone-dot is-rested' }), el('span', { text: t(lang, 'today.muscleRested') })])
       ])
     ]);
 
@@ -605,6 +652,27 @@ export function createTodayView({ container, store, navigate, startWorkout, appl
         totalEl
       ])
     ]);
+
+    // Stat tiles: active days, real weekly volume, deadlift PR
+    const weekStartMs = (() => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d.getTime(); })();
+    const weeklyVolumeKg = allHistory
+      .filter((h) => h.completedAt >= weekStartMs)
+      .reduce((sum, h) => sum + (h.totalVolumeKg || 0), 0);
+    const statTiles = el('div', { className: 'stat-tiles stagger-item', id: 'today-stat-tiles', style: 'animation-delay:100ms;' }, [
+      el('div', { className: 'stat-tile' }, [
+        el('span', { className: 'stat-tile-value is-accent tabular-nums', text: `${completedThisWeek}/${stats.activeDays || 3}` }),
+        el('span', { className: 'stat-tile-label', text: t(lang, 'today.statActiveDays') })
+      ]),
+      el('div', { className: 'stat-tile' }, [
+        el('span', { className: 'stat-tile-value tabular-nums', text: weeklyVolumeKg > 0 ? formatVolume(weeklyVolumeKg, lang) : '—' }),
+        el('span', { className: 'stat-tile-label', text: t(lang, 'today.statWeeklyVolume') })
+      ]),
+      el('div', { className: 'stat-tile' }, [
+        el('span', { className: 'stat-tile-value tabular-nums', text: prs.deadlift ? `${prs.deadlift} ${lang === 'en' ? 'kg' : 'كغ'}` : '—' }),
+        el('span', { className: 'stat-tile-label', text: t(lang, 'today.statDeadlift') })
+      ])
+    ]);
+    wrap.appendChild(statTiles);
 
     wrap.appendChild(el('div', { className: 'widgets-grid' }, [volumeCard, prCard]));
 

@@ -75,7 +75,7 @@ let plannerView = null;
 let workoutView = null;
 
 function applyTheme(theme) {
-  const safe = theme === 'dark' ? 'dark' : 'light';
+  const safe = theme === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', safe);
   if (dom.metaThemeColor) {
     dom.metaThemeColor.setAttribute('content', safe === 'dark' ? '#111110' : '#F3F2EE');

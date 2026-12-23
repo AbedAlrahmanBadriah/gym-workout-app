@@ -2286,3 +2286,80 @@ body.in-workout .toast-region {
   transition: opacity var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-out);
 }
+
+/* ==========================================================================
+   Muscle Map redesign (2026-12-23): body states, XP line, stat tiles
+   ========================================================================== */
+
+.bodymap-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.bodymap-svg-stage { display: flex; justify-content: center; width: 100%; }
+.bodymap-svg { max-width: 168px; }
+.body-silhouette { fill: var(--bg-inset); }
+.body-zone-group { cursor: pointer; outline: none; }
+.body-zone { fill: var(--bg-inset); stroke: var(--bg-canvas); stroke-width: 2; }
+.body-zone.is-ready {
+  fill: var(--accent-primary);
+  filter: drop-shadow(0 0 7px rgba(254, 103, 0, 0.55));
+}
+.body-zone.is-recovering { fill: #3A3A44; }
+html[data-theme="light"] .body-zone.is-recovering { fill: #C9C2B2; }
+.body-zone.is-rested { fill: var(--bg-inset); opacity: 0.75; }
+.body-zone.is-active-week { fill: #55555F; }
+html[data-theme="light"] .body-zone.is-active-week { fill: #B8B3A4; }
+.body-zone-group:hover .body-zone,
+.body-zone-group:focus-visible .body-zone { fill: var(--accent-primary-hover); opacity: 1; }
+
+.bodymap-toggle {
+  display: inline-flex; gap: 4px; padding: 4px;
+  background: var(--bg-inset); border-radius: var(--radius-pill);
+}
+.bodymap-toggle-btn {
+  min-height: 40px; padding: 6px 18px; border: none; cursor: pointer;
+  border-radius: var(--radius-pill); background: transparent;
+  color: var(--ink-muted); font: inherit; font-size: 0.82rem; font-weight: 700;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.bodymap-toggle-btn.is-active { background: var(--bg-surface); color: var(--ink-primary); }
+
+.bodymap-chip { min-height: 48px; }
+.bodymap-chip-state { color: var(--ink-muted); font-size: 0.72rem; font-weight: 600; margin-inline-start: auto; }
+.zone-dot.is-ready { background-color: var(--accent-primary); box-shadow: 0 0 0 3px var(--accent-primary-soft); }
+.zone-dot.is-recovering { background-color: #55555F; }
+.zone-dot.is-rested { background-color: var(--bg-inset); border: 1px solid var(--border-strong); }
+.zone-dot.is-week { background-color: #8E8A7D; }
+
+.xp-line {
+  display: flex; align-items: center; gap: 12px;
+  margin: 4px 0 14px; font-size: 0.8rem; font-weight: 700;
+}
+.xp-level { color: var(--accent-primary); white-space: nowrap; }
+.xp-track {
+  flex: 1; height: 6px; border-radius: var(--radius-pill);
+  background: var(--bg-inset); overflow: hidden; display: block;
+}
+.xp-fill {
+  display: block; height: 100%; border-radius: var(--radius-pill);
+  background: var(--accent-primary-grad);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+.xp-value { color: var(--ink-muted); white-space: nowrap; }
+
+.stat-tiles {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px;
+}
+.stat-tile {
+  background: var(--bg-surface); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); padding: 14px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+}
+.stat-tile-value { font-size: 1.35rem; font-weight: 900; color: var(--ink-primary); line-height: 1.1; }
+.stat-tile-value.is-accent { color: var(--accent-primary); }
+.stat-tile-label { font-size: 0.72rem; color: var(--ink-muted); font-weight: 600; }
+
+.btn-primary { box-shadow: 0 8px 24px rgba(254, 103, 0, 0.35); }
+.kinetic-hero-title { font-size: clamp(1.7rem, 6vw, 2.4rem); font-weight: 900; letter-spacing: -0.01em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .body-zone, .xp-fill, .bodymap-toggle-btn { transition: none; }
+  .body-zone.is-ready { filter: none; }
+}

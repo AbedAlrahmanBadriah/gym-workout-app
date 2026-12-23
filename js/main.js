@@ -1,8 +1,9 @@
-// Tamrini Application Bootstrap, View Router, Theme & Language Switcher
+// Tamrini Application Bootstrap, View Router, PWA Lifecycle, Theme & Language Switcher
 
 import { store } from './store.js';
 import { t, applyDocumentLocale, formatDurationClock } from './i18n.js';
 import { el, clearNode, svgIcon } from './icons.js';
+import { initPWA, acquireWakeLock, releaseWakeLock } from './pwa.js';
 import { createExerciseModal } from './views/exercise-modal.js';
 import { createTodayView } from './views/today.js';
 import { createExercisesView } from './views/exercises.js';
@@ -17,6 +18,7 @@ const dom = {
   brandBtn: document.getElementById('brand-btn'),
   brandTitle: document.getElementById('brand-title'),
   brandTagline: document.getElementById('brand-tagline'),
+  installAppBtn: document.getElementById('install-app-btn'),
   langToggleBtn: document.getElementById('lang-toggle-btn'),
   langToggleLabel: document.getElementById('lang-toggle-label'),
   themeToggleBtn: document.getElementById('theme-toggle-btn'),
@@ -38,8 +40,10 @@ const dom = {
   miniWorkoutClock: document.getElementById('mini-workout-clock'),
   exerciseModalRoot: document.getElementById('exercise-modal-root'),
   summaryModalRoot: document.getElementById('summary-modal-root'),
+  installModalRoot: document.getElementById('install-modal-root'),
   toastRegion: document.getElementById('toast-region'),
-  metaThemeColor: document.getElementById('meta-theme-color')
+  metaThemeColor: document.getElementById('meta-theme-color'),
+  metaAppleStatusBar: document.getElementById('meta-apple-status-bar')
 };
 
 function showToast(message, isNeutral = false) {
@@ -73,12 +77,16 @@ let todayView = null;
 let exercisesView = null;
 let plannerView = null;
 let workoutView = null;
+let pwaController = null;
 
 function applyTheme(theme) {
   const safe = theme === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', safe);
   if (dom.metaThemeColor) {
     dom.metaThemeColor.setAttribute('content', safe === 'dark' ? '#0B0B0F' : '#F5F2EA');
+  }
+  if (dom.metaAppleStatusBar) {
+    dom.metaAppleStatusBar.setAttribute('content', safe === 'dark' ? 'black-translucent' : 'default');
   }
   if (dom.themeToggleIcon) {
     clearNode(dom.themeToggleIcon);
@@ -94,6 +102,7 @@ function syncChromeStrings() {
   if (dom.skipLink) dom.skipLink.textContent = t(lang, 'a11y.skip');
   if (dom.brandTitle) dom.brandTitle.textContent = t(lang, 'brand.title');
   if (dom.brandTagline) dom.brandTagline.textContent = t(lang, 'brand.tagline');
+  if (dom.installAppBtn) dom.installAppBtn.setAttribute('aria-label', t(lang, 'pwa.installAria'));
   if (dom.langToggleLabel) dom.langToggleLabel.textContent = lang === 'ar' ? 'EN' : 'عربي';
   if (dom.langToggleBtn) dom.langToggleBtn.setAttribute('aria-label', t(lang, 'a11y.switchLang'));
   if (dom.themeToggleBtn) dom.themeToggleBtn.setAttribute('aria-label', t(lang, 'a11y.toggleTheme'));
@@ -177,6 +186,13 @@ function navigate(viewName, options = {}) {
     exercisesView.setOptions(options);
   }
 
+  // Keep phone screen awake during Live Workout Mode; release everywhere else
+  if (viewName === 'workout') {
+    acquireWakeLock();
+  } else {
+    releaseWakeLock();
+  }
+
   dom.viewToday.hidden = viewName !== 'today';
   dom.viewExercises.hidden = viewName !== 'exercises';
   dom.viewPlanner.hidden = viewName !== 'planner';
@@ -228,7 +244,25 @@ function startWorkout(dayId) {
   }
 }
 
+function getInitialViewFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const v = params.get('view');
+    if (v && ['today', 'exercises', 'planner'].includes(v)) return v;
+  } catch {
+    // Ignore malformed query
+  }
+  return 'today';
+}
+
 function init() {
+  pwaController = initPWA({
+    installBtn: dom.installAppBtn,
+    installModalRoot: dom.installModalRoot,
+    store,
+    showToast
+  });
+
   todayView = createTodayView({
     container: dom.viewToday,
     store,
@@ -296,6 +330,7 @@ function init() {
     if (reason === 'prefs') {
       renderActiveView();
       exerciseModal.rerender();
+      if (pwaController?.isOpen()) pwaController.openInstallGuide();
       return;
     }
     if (reason === 'prs') {
@@ -309,7 +344,7 @@ function init() {
   });
 
   syncChromeStrings();
-  navigate('today');
+  navigate(getInitialViewFromUrl());
 }
 
 init();

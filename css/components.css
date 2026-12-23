@@ -1717,7 +1717,8 @@ html[dir="rtl"] .exercise-title-en {
   backdrop-filter: blur(18px) saturate(160%);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
   border-bottom: 1px solid var(--border-subtle);
-  padding-block: 12px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-bottom: 12px;
 }
 
 .workout-topbar-inner {
@@ -2362,4 +2363,98 @@ html[data-theme="light"] .body-zone.is-active-week { fill: #B8B3A4; }
 @media (prefers-reduced-motion: reduce) {
   .body-zone, .xp-fill, .bodymap-toggle-btn { transition: none; }
   .body-zone.is-ready { filter: none; }
+}
+
+/* iPhone PWA Install Guide Modal */
+.install-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ios-squircle {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  flex-shrink: 0;
+}
+
+.install-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.install-perks .tag {
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
+.install-steps {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.install-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-inset);
+}
+
+.install-step-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-primary-grad);
+  color: var(--ink-on-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.install-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.install-step-body strong {
+  font-size: 0.88rem;
+  color: var(--ink-primary);
+}
+
+.install-step-body span {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.install-step-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.install-step-icon.is-success {
+  color: var(--accent-success);
 }

@@ -4,10 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0B0B0F" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="meta-apple-status-bar" />
+  <meta name="apple-mobile-web-app-title" content="تمريني" />
   <title>تمريني — استوديو التدريب اليومي ومخطط الأسبوع</title>
   <meta name="description" content="تطبيق تدريب حديث بالعربية والإنجليزية: دليل تمارين مصور للنادي والبيت، خطط جاهزة بضغطة واحدة، وضع تمرين مباشر مع مؤقت راحة، وسجل إنجاز حقيقي." />
 
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261223-quest" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261223-quest-pwa" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=20261223-quest-pwa" />
+  <link rel="manifest" href="manifest.webmanifest?v=20261223-quest-pwa" />
 
   <!-- Pre-paint theme & locale hydration to eliminate flicker -->
   <script>
@@ -23,6 +29,8 @@
         root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
         var meta = document.getElementById('meta-theme-color');
         if (meta) meta.setAttribute('content', theme === 'light' ? '#F5F2EA' : '#0B0B0F');
+        var statusBar = document.getElementById('meta-apple-status-bar');
+        if (statusBar) statusBar.setAttribute('content', theme === 'light' ? 'default' : 'black-translucent');
       } catch (e) {
         // Ignore blocked storage
       }
@@ -36,13 +44,13 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/tokens.css?v=20261223-quest" />
-  <link rel="stylesheet" href="css/base.css?v=20261223-quest" />
-  <link rel="stylesheet" href="css/layout.css?v=20261223-quest" />
-  <link rel="stylesheet" href="css/components.css?v=20261223-quest" />
-  <link rel="stylesheet" href="css/quest.css?v=20261223-quest" />
+  <link rel="stylesheet" href="css/tokens.css?v=20261223-quest-pwa" />
+  <link rel="stylesheet" href="css/base.css?v=20261223-quest-pwa" />
+  <link rel="stylesheet" href="css/layout.css?v=20261223-quest-pwa" />
+  <link rel="stylesheet" href="css/components.css?v=20261223-quest-pwa" />
+  <link rel="stylesheet" href="css/quest.css?v=20261223-quest-pwa" />
 
-  <script type="module" src="js/main.js?v=20261223-quest"></script>
+  <script type="module" src="js/main.js?v=20261223-quest-pwa"></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link" id="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -102,6 +110,15 @@
           <span class="live-dot" aria-hidden="true"></span>
           <span id="header-live-label">تمرين جارٍ</span>
           <span class="live-pill-time tabular-nums" id="header-live-time">00:00</span>
+        </button>
+
+        <button type="button" class="utility-btn install-btn" id="install-app-btn" aria-label="تثبيت التطبيق على الآيفون">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 19h14" />
+          </svg>
+          <span id="install-btn-label" data-i18n="pwa.installBtn">تثبيت</span>
         </button>
 
         <button type="button" class="utility-btn lang-btn" id="lang-toggle-btn" aria-label="Switch language">
@@ -166,6 +183,7 @@
   <!-- Modal Roots -->
   <div id="exercise-modal-root"></div>
   <div id="summary-modal-root"></div>
+  <div id="install-modal-root"></div>
 
   <!-- Toast Notifications -->
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>

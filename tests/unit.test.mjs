@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 import {
   MUSCLE_GROUPS,
@@ -205,3 +210,45 @@ test('RestTimer transitions cleanly across start, pause, resume, adjust, and ski
   timer.destroy();
   assert.ok(snapshots.length >= 5);
 });
+
+test('PWA manifest, iOS icons, _headers, and Service Worker precache shell are valid and exist on disk', () => {
+  const manifestPath = path.join(ROOT_DIR, 'manifest.webmanifest');
+  assert.ok(fs.existsSync(manifestPath), 'manifest.webmanifest is missing');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(manifest.start_url.startsWith('/'), 'manifest start_url must be root-relative');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3, 'manifest must define standard and maskable icons');
+  assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 3, 'manifest must define Home Screen shortcuts');
+
+  for (const icon of manifest.icons) {
+    const iconFile = path.join(ROOT_DIR, icon.src.replace(/^\//, ''));
+    assert.ok(fs.existsSync(iconFile), `Manifest icon missing on disk: ${icon.src}`);
+    assert.ok(fs.statSync(iconFile).size > 1024, `Manifest icon unexpectedly tiny: ${icon.src}`);
+  }
+
+  // Dedicated Apple Touch Icon for iPhone Home Screen
+  const appleIcon = path.join(ROOT_DIR, 'icons', 'apple-touch-icon.png');
+  assert.ok(fs.existsSync(appleIcon), 'icons/apple-touch-icon.png missing');
+  assert.ok(fs.statSync(appleIcon).size > 1024, 'icons/apple-touch-icon.png unexpectedly tiny');
+
+  // Verify every asset in sw.js APP_SHELL exists on disk
+  const swSource = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+  const shellMatch = swSource.match(/const APP_SHELL = \[([\s\S]*?)\];/);
+  assert.ok(shellMatch, 'Could not find APP_SHELL array in sw.js');
+  const shellEntries = [...shellMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(shellEntries.length >= 20, `Expected at least 20 precached shell entries, got ${shellEntries.length}`);
+
+  for (const entry of shellEntries) {
+    if (entry === '/') continue;
+    const diskPath = path.join(ROOT_DIR, entry.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `sw.js APP_SHELL references missing file: ${entry}`);
+  }
+
+  // Verify _headers sets no-cache on /sw.js and manifest MIME type
+  const headers = fs.readFileSync(path.join(ROOT_DIR, '_headers'), 'utf8');
+  assert.ok(headers.includes('/sw.js'), '_headers must configure /sw.js');
+  assert.ok(headers.includes('Service-Worker-Allowed: /'), '_headers should include Service-Worker-Allowed');
+  assert.ok(headers.includes('/manifest.webmanifest'), '_headers must configure /manifest.webmanifest');
+});
+

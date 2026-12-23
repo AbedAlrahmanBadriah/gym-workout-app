@@ -5,6 +5,7 @@ import { getExerciseById } from '../data/exercises.js';
 import { RestTimer } from '../timer.js';
 import { el, clearNode, svgIcon, populateMediaStage } from '../icons.js';
 import { launchConfetti } from '../confetti.js';
+import { hapticTap, hapticSuccess } from '../pwa.js';
 
 const REST_PRESETS = [60, 90, 120];
 const RING_RADIUS = 20;
@@ -90,6 +91,7 @@ export function createWorkoutView({ container, summaryRoot, store, navigate, ope
     clearNode(summaryRoot);
     const { lang } = store.getPrefs();
     document.body.classList.add('modal-open');
+    hapticSuccess();
     launchConfetti({ count: 72 });
 
     const closeSummary = () => {
@@ -348,6 +350,7 @@ export function createWorkoutView({ container, summaryRoot, store, navigate, ope
           'aria-label': `${t(lang, 'workout.colDone')} ${setIdx + 1}`,
           onClick: () => {
             const nowDone = store.toggleSessionSet(exIdx, setIdx);
+            hapticTap();
             if (nowDone) {
               restTimer.start(store.getPrefs().restDurationSec);
             }

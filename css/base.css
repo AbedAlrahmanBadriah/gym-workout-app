@@ -18,6 +18,7 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-size-adjust: 100%;
   scroll-behavior: smooth;
+  overscroll-behavior-y: none;
   scrollbar-color: var(--scrollbar-thumb) transparent;
   scrollbar-width: thin;
 }
@@ -28,8 +29,17 @@ body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   overflow-x: hidden;
+  overscroll-behavior-y: none;
   transition: background-color var(--dur-base) var(--ease-out),
     color var(--dur-base) var(--ease-out);
+}
+
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 body.modal-open {

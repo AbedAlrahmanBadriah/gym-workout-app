@@ -202,7 +202,25 @@ export const DICT = {
     'toast.removed': 'تم حذف التمرين',
     'toast.dayCleared': 'تم مسح تمارين يوم {day}',
     'toast.workoutStarted': 'بدأت الجلسة — بالتوفيق!',
-    'toast.workoutSaved': 'تم حفظ التمرين في سجلك!'
+    'toast.workoutSaved': 'تم حفظ التمرين في سجلك!',
+
+    'pwa.installBtn': 'تثبيت',
+    'pwa.installAria': 'تثبيت تمريني كتطبيق على الآيفون',
+    'pwa.modalEyebrow': 'تطبيق على هاتفك',
+    'pwa.modalTitle': 'ثبّت تمريني على الآيفون',
+    'pwa.modalSubtitle': 'افتحه من الشاشة الرئيسية بملء الشاشة ويعمل حتى بدون إنترنت داخل النادي.',
+    'pwa.perkOffline': 'يعمل بدون إنترنت',
+    'pwa.perkFullscreen': 'شاشة كاملة',
+    'pwa.perkWakeLock': 'شاشة صاحية أثناء التمرين',
+    'pwa.installNow': 'تثبيت التطبيق الآن',
+    'pwa.iosStep1Title': 'افتح زر المشاركة في Safari',
+    'pwa.iosStep1Desc': 'اضغط أيقونة المشاركة (المربع مع السهم للأعلى) في شريط سفاري السفلي.',
+    'pwa.iosStep2Title': 'اختر «إضافة إلى الشاشة الرئيسية»',
+    'pwa.iosStep2Desc': 'مرّر القائمة للأسفل واختر «إضافة إلى الشاشة الرئيسية» أو \u2066Add to Home Screen\u2069',
+    'pwa.iosStep3Title': 'اضغط «إضافة» وابدأ التمرين',
+    'pwa.iosStep3Desc': 'ستظهر أيقونة تمريني البرتقالية على شاشتك الرئيسية وتُحدَّث تلقائياً.',
+    'pwa.gotIt': 'حسناً، فهمت',
+    'pwa.installedToast': 'تم تثبيت تمريني على جهازك!'
   },
   en: {
     'meta.title': 'Tamrini — Daily Training Studio & Weekly Planner',
@@ -385,7 +403,25 @@ export const DICT = {
     'toast.removed': 'Exercise removed',
     'toast.dayCleared': 'Cleared {day}',
     'toast.workoutStarted': 'Session started — let’s go!',
-    'toast.workoutSaved': 'Workout logged to history!'
+    'toast.workoutSaved': 'Workout logged to history!',
+
+    'pwa.installBtn': 'Install',
+    'pwa.installAria': 'Install Tamrini as an iPhone app',
+    'pwa.modalEyebrow': 'Phone App',
+    'pwa.modalTitle': 'Install Tamrini on iPhone',
+    'pwa.modalSubtitle': 'Launch full-screen right from your Home Screen — works offline inside the gym.',
+    'pwa.perkOffline': 'Works offline',
+    'pwa.perkFullscreen': 'Full-screen app',
+    'pwa.perkWakeLock': 'Screen stays awake',
+    'pwa.installNow': 'Install App Now',
+    'pwa.iosStep1Title': 'Tap Share in Safari',
+    'pwa.iosStep1Desc': 'Tap the Share button (square with upward arrow) at the bottom of Safari.',
+    'pwa.iosStep2Title': 'Tap “Add to Home Screen”',
+    'pwa.iosStep2Desc': 'Scroll the sheet down and select “Add to Home Screen”.',
+    'pwa.iosStep3Title': 'Tap “Add” & launch',
+    'pwa.iosStep3Desc': 'Tamrini appears on your Home Screen as a standalone app and updates automatically.',
+    'pwa.gotIt': 'Got it',
+    'pwa.installedToast': 'Tamrini installed on your device!'
   }
 };
 

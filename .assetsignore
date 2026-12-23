@@ -3,3 +3,4 @@
 .assetsignore
 .wrangler
 wrangler.toml
+tests

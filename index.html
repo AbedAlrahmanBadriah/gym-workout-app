@@ -1,32 +1,56 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0A0A0A" />
-  <title>تمريني — دليل التمارين ومخطط الأسبوع</title>
-  <meta name="description" content="دليل تمارين رياضي هادئ وبسيط باللغة العربية مع عروض متحركة وخطوات تنفيذ ومخطط أسبوعي للتدريب محفوظ محلياً." />
+  <meta name="theme-color" content="#F5F1EA" id="meta-theme-color" />
+  <title>تمريني — استوديو التدريب اليومي ومخطط الأسبوع</title>
+  <meta name="description" content="تطبيق تدريب حديث بالعربية والإنجليزية: دليل تمارين مصور للنادي والبيت، خطط جاهزة بضغطة واحدة، وضع تمرين مباشر مع مؤقت راحة، وسجل إنجاز حقيقي." />
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261223-studio" />
+
+  <!-- Pre-paint theme & locale hydration to eliminate flicker -->
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('gym_prefs_v1');
+        var prefs = raw ? JSON.parse(raw) : null;
+        var theme = prefs && prefs.theme === 'dark' ? 'dark' : 'light';
+        var lang = prefs && prefs.lang === 'en' ? 'en' : 'ar';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', theme);
+        root.setAttribute('lang', lang);
+        root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+        var meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#141210' : '#F5F1EA');
+      } catch (e) {
+        // Ignore blocked storage
+      }
+    })();
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Readex+Pro:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/styles.css?v=20261222-motion" />
-  <script src="js/api.js?v=20261222-motion" defer></script>
-  <script src="js/planner.js?v=20261222-motion" defer></script>
-  <script src="js/app.js?v=20261222-motion" defer></script>
+  <link rel="stylesheet" href="css/tokens.css?v=20261223-studio" />
+  <link rel="stylesheet" href="css/base.css?v=20261223-studio" />
+  <link rel="stylesheet" href="css/layout.css?v=20261223-studio" />
+  <link rel="stylesheet" href="css/components.css?v=20261223-studio" />
+
+  <script type="module" src="js/main.js?v=20261223-studio"></script>
 </head>
 <body>
-  <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
+  <a href="#main-content" class="skip-link" id="skip-link">انتقل إلى المحتوى الرئيسي</a>
 
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-      <button type="button" class="brand" id="brand-btn" aria-label="تمريني — العودة إلى التمارين">
+      <button type="button" class="brand" id="brand-btn" aria-label="تمريني — الصفحة الرئيسية">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6.5 6.5v11" />
             <path d="M3.5 9v6" />
             <path d="M17.5 6.5v11" />
@@ -34,439 +58,115 @@
             <path d="M6.5 12h11" />
           </svg>
         </span>
-        <span class="brand-text">
-          <span class="brand-title">تمريني</span>
-          <span class="brand-subtitle">دليل التدريب الأسبوعي</span>
+        <span class="brand-copy">
+          <span class="brand-title" id="brand-title">تمريني</span>
+          <span class="brand-tagline" id="brand-tagline">استوديو التدريب</span>
         </span>
       </button>
 
-      <nav class="desktop-nav" aria-label="التنقل الرئيسي">
-        <button
-          type="button"
-          class="nav-tab is-active"
-          id="nav-desktop-explore"
-          data-view="explore"
-          aria-current="page"
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1.5" />
-            <rect x="14" y="3" width="7" height="7" rx="1.5" />
-            <rect x="3" y="14" width="7" height="7" rx="1.5" />
-            <rect x="14" y="14" width="7" height="7" rx="1.5" />
-          </svg>
-          <span>التمارين</span>
+      <nav class="desktop-nav" id="desktop-nav" aria-label="التنقل الرئيسي">
+        <button type="button" class="nav-pill is-active" id="nav-desktop-today" data-view="today" aria-current="page">
+          <span class="nav-pill-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span data-i18n="nav.today">اليوم</span>
         </button>
 
-        <button
-          type="button"
-          class="nav-tab"
-          id="nav-desktop-planner"
-          data-view="planner"
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="16" rx="2" />
-            <path d="M16 3v4" />
-            <path d="M8 3v4" />
-            <path d="M3 10h18" />
-          </svg>
-          <span>أسبوعي</span>
-          <span class="nav-count tabular-nums" id="desktop-week-count" aria-label="عدد التمارين المجدولة">0</span>
+        <button type="button" class="nav-pill" id="nav-desktop-exercises" data-view="exercises">
+          <span class="nav-pill-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11" />
+            </svg>
+          </span>
+          <span data-i18n="nav.exercises">التمارين</span>
+        </button>
+
+        <button type="button" class="nav-pill" id="nav-desktop-planner" data-view="planner">
+          <span class="nav-pill-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5" width="18" height="16" rx="2.5" />
+              <path d="M16 3v4M8 3v4M3 10h18" />
+            </svg>
+          </span>
+          <span data-i18n="nav.planner">أسبوعي</span>
+          <span class="nav-badge tabular-nums" id="desktop-week-badge">0</span>
         </button>
       </nav>
+
+      <div class="header-utilities">
+        <button type="button" class="live-pill" id="header-live-pill" hidden>
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="header-live-label">تمرين جارٍ</span>
+          <span class="live-pill-time tabular-nums" id="header-live-time">00:00</span>
+        </button>
+
+        <button type="button" class="utility-btn lang-btn" id="lang-toggle-btn" aria-label="Switch language">
+          <span id="lang-toggle-label">EN</span>
+        </button>
+
+        <button type="button" class="utility-btn theme-btn" id="theme-toggle-btn" aria-label="تبديل المظهر">
+          <span id="theme-toggle-icon" aria-hidden="true"></span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main id="main-content" class="app-main">
-    <!-- Explore View -->
-    <section id="view-explore" class="view view-explore" aria-labelledby="explore-heading">
-      <div class="container">
-        <div class="view-intro rise">
-          <div class="view-intro-copy">
-            <h1 id="explore-heading" class="page-title">تمريني</h1>
-            <p class="page-subtitle" id="explore-subtitle">تمارين أساسية سهلة ومختارة بعناية، بدون القائمة الطويلة والتمارين المعقدة.</p>
-          </div>
-        </div>
-
-        <div class="stat-grid rise">
-          <button type="button" class="stat-card" id="stat-today-card" aria-label="تمرين اليوم — افتح جدول اليوم">
-            <span class="stat-ring" id="stat-today-ring">–</span>
-            <span class="stat-card-text">
-              <span class="stat-card-title" id="stat-today-title">يوم راحة</span>
-              <span class="stat-card-sub" id="stat-today-sub">—</span>
-            </span>
-          </button>
-          <button type="button" class="stat-card" id="stat-active-card" aria-label="الأيام النشطة — افتح جدول الأسبوع">
-            <span class="stat-big tabular-nums"><span id="stat-active-value">0</span><span class="stat-big-denom">/7</span></span>
-            <span class="stat-card-text">
-              <span class="stat-card-title">أيام نشطة</span>
-              <span class="stat-card-sub">هذا الأسبوع</span>
-            </span>
-          </button>
-        </div>
-
-        <section class="dashboard-panel rise" aria-label="نشاط الشهر وتكرارات الأسبوع والأرقام القياسية">
-          <div class="dashboard-columns">
-            <button type="button" class="dashboard-column dashboard-column-activity" id="dashboard-activity-card" aria-label="نشاط الشهر — افتح جدول الأسبوع">
-              <span class="dashboard-column-title">نشاط الشهر</span>
-              <span class="dashboard-column-meta" id="activity-month-label">—</span>
-              <span class="activity-grid" id="activity-grid" aria-hidden="true"></span>
-              <span class="dashboard-column-foot" id="activity-summary">—</span>
-            </button>
-
-            <button type="button" class="dashboard-column dashboard-column-reps" id="dashboard-reps-card" aria-label="تكرارات الأسبوع — افتح جدول الأسبوع">
-              <span class="dashboard-column-title">تكرارات الأسبوع</span>
-              <span class="dashboard-column-meta">مخططة</span>
-              <span class="dashboard-reps-number tabular-nums" id="weekly-reps-value">0</span>
-              <span class="dashboard-column-foot" id="weekly-reps-summary">أضف تمارين إلى جدولك</span>
-            </button>
-
-            <div class="dashboard-column dashboard-column-pr" aria-labelledby="pr-title">
-              <div class="dashboard-pr-head">
-                <h2 class="dashboard-column-title" id="pr-title">أرقامي القياسية</h2>
-                <span class="dashboard-column-meta" dir="ltr">PR</span>
-              </div>
-              <span class="dashboard-column-meta">بالكيلوغرام</span>
-              <div class="pr-list">
-                <label class="pr-row" for="pr-bench-input">
-                  <span>الصدر</span>
-                  <input id="pr-bench-input" class="pr-input tabular-nums" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="—" data-pr="bench" aria-label="الرقم القياسي لتمرين الصدر بالكيلوغرام" />
-                </label>
-                <label class="pr-row" for="pr-deadlift-input">
-                  <span>الديدليفت</span>
-                  <input id="pr-deadlift-input" class="pr-input tabular-nums" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="—" data-pr="deadlift" aria-label="الرقم القياسي للديدليفت بالكيلوغرام" />
-                </label>
-                <label class="pr-row" for="pr-squat-input">
-                  <span>السكوات</span>
-                  <input id="pr-squat-input" class="pr-input tabular-nums" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="—" data-pr="squat" aria-label="الرقم القياسي للسكوات بالكيلوغرام" />
-                </label>
-              </div>
-              <p class="dashboard-column-foot">اضغط الرقم لتعديله</p>
-            </div>
-          </div>
-
-          <button type="button" class="activity-next" id="activity-next" aria-label="التمرين القادم — افتح جدول الأسبوع"></button>
-        </section>
-
-        <div class="mode-toggle rise" role="tablist" aria-label="مكان التمرين">
-          <span class="mode-toggle-thumb" id="mode-toggle-thumb" aria-hidden="true"></span>
-          <button type="button" class="mode-toggle-btn is-active" id="mode-gym-btn" role="tab" aria-selected="true">النادي</button>
-          <button type="button" class="mode-toggle-btn" id="mode-home-btn" role="tab" aria-selected="false">البيت</button>
-        </div>
-
-        <form id="search-form" class="search-bar" role="search" aria-label="البحث عن تمرين">
-          <span class="search-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-          </span>
-          <label for="search-input" class="sr-only">ابحث باسم التمرين بالإنجليزية</label>
-          <input
-            type="search"
-            id="search-input"
-            class="search-input"
-            dir="auto"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="ابحث باسم التمرين بالإنجليزية (مثال: bench press)"
-            enterkeyhint="search"
-          />
-          <button
-            type="button"
-            id="search-clear-btn"
-            class="icon-btn search-clear-btn"
-            aria-label="مسح البحث"
-            hidden
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
-          <button type="submit" id="search-submit-btn" class="btn btn-subtle search-submit-btn">بحث</button>
-        </form>
-
-        <div class="category-head rise">
-          <span class="category-head-label">اختر مجموعة عضلية · الأساسيات فقط</span>
-          <span class="category-head-total tabular-nums" id="category-total"></span>
-        </div>
-        <div id="category-grid" class="category-grid" aria-label="المجموعات العضلية"></div>
-
-        <div id="explore-status" class="explore-status" aria-live="polite" hidden></div>
-
-        <div id="exercise-grid" class="exercise-grid" aria-live="polite" hidden></div>
-        <div id="explore-state" class="state-container" hidden></div>
-      </div>
-    </section>
-
-    <!-- My Week Planner View -->
-    <section id="view-planner" class="view view-planner" aria-labelledby="planner-heading" hidden>
-      <div class="container">
-        <div class="planner-header-row">
-          <div>
-            <h2 id="planner-heading" class="page-title">جدول أسبوعي</h2>
-            <p class="page-subtitle">نظّم تمارينك والمجموعات والتكرارات لكل يوم من أيام الأسبوع.</p>
-          </div>
-          <button
-            type="button"
-            id="planner-mode-toggle"
-            class="btn btn-secondary"
-            aria-pressed="false"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M3 10h18" />
-              <path d="M9 10v10" />
-              <path d="M15 10v10" />
-            </svg>
-            <span id="planner-mode-label">عرض الأسبوع كاملاً</span>
-          </button>
-        </div>
-
-        <div id="storage-banner" class="notice-banner" role="status" hidden>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 8v4" />
-            <path d="M12 16h.01" />
-          </svg>
-          <span>التخزين المحلي غير متاح حالياً في المتصفح. ستبقى تعديلاتك في هذه الجلسة فقط ولن تُحفظ بعد تحديث الصفحة.</span>
-        </div>
-
-        <div class="summary-strip" id="planner-summary" aria-label="ملخص الأسبوع">
-          <div class="summary-item">
-            <span class="summary-label">إجمالي التمارين</span>
-            <span class="summary-value tabular-nums" id="summary-total-exercises">0</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">إجمالي المجموعات</span>
-            <span class="summary-value tabular-nums" id="summary-total-sets">0</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">الأيام النشطة</span>
-            <span class="summary-value tabular-nums" id="summary-active-days">0<span class="summary-denominator"> / 7</span></span>
-          </div>
-        </div>
-
-        <!-- Focused Day View -->
-        <div id="planner-day-view">
-          <div class="day-picker-wrap">
-            <div id="day-picker" class="day-picker" role="tablist" aria-label="أيام الأسبوع"></div>
-          </div>
-
-          <div class="day-panel-header" id="selected-day-header">
-            <div class="day-panel-title-group">
-              <div class="day-title-line">
-                <h3 id="selected-day-title" class="day-heading">الأحد</h3>
-                <span id="selected-day-today-tag" class="today-tag" hidden>اليوم</span>
-              </div>
-              <span id="selected-day-stats" class="day-meta tabular-nums">0 تمارين · 0 مجموعات</span>
-            </div>
-
-            <button type="button" id="clear-day-btn" class="btn btn-ghost-danger" hidden>
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 6h18" />
-                <path d="M8 6V4h8v2" />
-                <path d="M19 6l-1 14H6L5 6" />
-              </svg>
-              <span>مسح اليوم</span>
-            </button>
-          </div>
-
-          <div id="clear-day-confirm" class="inline-confirm" role="alert" hidden>
-            <span id="clear-day-confirm-text" class="inline-confirm-text">هل تريد مسح جميع تمارين هذا اليوم؟</span>
-            <div class="inline-confirm-actions">
-              <button type="button" id="clear-day-confirm-btn" class="btn btn-danger">تأكيد المسح</button>
-              <button type="button" id="clear-day-cancel-btn" class="btn btn-secondary">إلغاء</button>
-            </div>
-          </div>
-
-          <div id="day-exercises-list" class="planner-list"></div>
-          <div id="planner-empty-state" class="state-container" hidden></div>
-        </div>
-
-        <!-- 7-Day Overview View -->
-        <div id="planner-week-view" class="week-overview-grid" hidden></div>
-      </div>
-    </section>
+    <section id="view-today" class="view-section" aria-label="اليوم"></section>
+    <section id="view-exercises" class="view-section" aria-label="التمارين" hidden></section>
+    <section id="view-planner" class="view-section" aria-label="أسبوعي" hidden></section>
+    <section id="view-workout" class="view-section view-workout-section" aria-label="التمرين المباشر" hidden></section>
   </main>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav class="bottom-nav" aria-label="التنقل السفلي">
-    <button
-      type="button"
-      class="bottom-nav-item is-active"
-      id="nav-mobile-explore"
-      data-view="explore"
-      aria-current="page"
-    >
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="3" y="3" width="7" height="7" rx="1.5" />
-        <rect x="14" y="3" width="7" height="7" rx="1.5" />
-        <rect x="3" y="14" width="7" height="7" rx="1.5" />
-        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  <!-- Minimized Live Session Floating Bar -->
+  <div id="mini-workout-bar" class="mini-workout-bar" hidden>
+    <button type="button" class="mini-workout-main" id="mini-workout-resume">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span class="mini-workout-copy">
+        <strong id="mini-workout-title">تمرين اليوم</strong>
+        <span id="mini-workout-meta" class="tabular-nums">0 / 0</span>
+      </span>
+      <span class="mini-workout-clock tabular-nums" id="mini-workout-clock">00:00</span>
+    </button>
+  </div>
+
+  <!-- Mobile Floating Bottom Pill Navigation -->
+  <nav class="mobile-nav" id="mobile-nav" aria-label="التنقل السفلي">
+    <button type="button" class="mobile-nav-item is-active" id="nav-mobile-today" data-view="today" aria-current="page">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
       </svg>
-      <span>التمارين</span>
+      <span data-i18n="nav.today">اليوم</span>
     </button>
 
-    <button
-      type="button"
-      class="bottom-nav-item"
-      id="nav-mobile-planner"
-      data-view="planner"
-    >
-      <span class="bottom-nav-icon-wrap">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M16 3v4" />
-          <path d="M8 3v4" />
-          <path d="M3 10h18" />
+    <button type="button" class="mobile-nav-item" id="nav-mobile-exercises" data-view="exercises">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11" />
+      </svg>
+      <span data-i18n="nav.exercises">التمارين</span>
+    </button>
+
+    <button type="button" class="mobile-nav-item" id="nav-mobile-planner" data-view="planner">
+      <span class="mobile-nav-icon-wrap">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2.5" />
+          <path d="M16 3v4M8 3v4M3 10h18" />
         </svg>
-        <span class="nav-count tabular-nums" id="mobile-week-count" aria-label="عدد التمارين المجدولة">0</span>
+        <span class="nav-badge tabular-nums" id="mobile-week-badge">0</span>
       </span>
-      <span>أسبوعي</span>
+      <span data-i18n="nav.planner">أسبوعي</span>
     </button>
   </nav>
 
-  <!-- Exercise Detail & Add-to-Week Modal / Bottom Sheet -->
-  <div id="exercise-modal" class="modal-overlay" hidden>
-    <div class="modal-backdrop" id="modal-backdrop"></div>
-    <div
-      class="modal-sheet"
-      id="modal-sheet"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-exercise-title"
-      tabindex="-1"
-    >
-      <div class="modal-grabber" aria-hidden="true"></div>
-      <div class="modal-header">
-        <span class="modal-eyebrow" id="modal-eyebrow">تفاصيل التمرين</span>
-        <button
-          type="button"
-          id="modal-close-btn"
-          class="icon-btn modal-close-btn"
-          aria-label="إغلاق النافذة"
-        >
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
-        </button>
-      </div>
+  <!-- Modal Roots -->
+  <div id="exercise-modal-root"></div>
+  <div id="summary-modal-root"></div>
 
-      <div class="modal-body" id="modal-body">
-        <div class="modal-top-layout">
-          <div class="gif-stage modal-gif-stage" id="modal-gif-stage"></div>
-          <div class="modal-meta-col">
-            <h2 id="modal-exercise-title" class="modal-title" dir="ltr"></h2>
-            <div id="modal-scheduled-info" class="modal-scheduled-info" hidden></div>
-            <dl id="modal-details-list" class="modal-details-list"></dl>
-          </div>
-        </div>
-
-        <section class="modal-section modal-add-section" id="modal-add-section" aria-labelledby="modal-add-heading">
-          <div class="section-heading-row">
-            <h3 id="modal-add-heading" class="modal-section-title">أضف إلى أسبوعي</h3>
-            <span class="section-helper">اختر اليوم وعدد المجموعات والتكرارات</span>
-          </div>
-
-          <form id="modal-add-form" class="add-form">
-            <div class="form-field">
-              <span class="field-label">اليوم</span>
-              <div id="modal-day-picker" class="modal-day-picker" role="radiogroup" aria-label="اختر يوم التمرين"></div>
-            </div>
-
-            <div class="form-row-two">
-              <div class="form-field">
-                <label for="modal-sets-input" class="field-label">المجموعات</label>
-                <div class="stepper" role="group" aria-label="عدد المجموعات">
-                  <button type="button" id="modal-sets-dec" class="stepper-btn" aria-label="إنقاص المجموعات">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M5 12h14" />
-                    </svg>
-                  </button>
-                  <input
-                    type="number"
-                    id="modal-sets-input"
-                    class="stepper-input tabular-nums"
-                    min="1"
-                    max="20"
-                    value="3"
-                    inputmode="numeric"
-                  />
-                  <button type="button" id="modal-sets-inc" class="stepper-btn" aria-label="زيادة المجموعات">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M12 5v14" />
-                      <path d="M5 12h14" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              <div class="form-field">
-                <label for="modal-reps-input" class="field-label">التكرارات</label>
-                <input
-                  type="text"
-                  id="modal-reps-input"
-                  class="text-input tabular-nums"
-                  dir="ltr"
-                  value="10"
-                  maxlength="24"
-                  placeholder="10 أو 8-12 أو 30s"
-                  autocomplete="off"
-                />
-              </div>
-            </div>
-
-            <button type="submit" id="modal-add-submit" class="btn btn-primary btn-block">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 5v14" />
-                <path d="M5 12h14" />
-              </svg>
-              <span>أضف إلى الجدول</span>
-            </button>
-
-            <p id="modal-add-feedback" class="form-feedback" role="status" hidden></p>
-          </form>
-        </section>
-
-        <section class="modal-section" aria-labelledby="modal-instructions-heading">
-          <div class="section-heading-row">
-            <h3 id="modal-instructions-heading" class="modal-section-title">وصف التمرين</h3>
-            <span class="section-helper">بالعربية</span>
-          </div>
-          <div id="modal-instructions"></div>
-        </section>
-      </div>
-    </div>
-  </div>
-
-  <!-- Category Bottom Sheet -->
-  <div id="category-sheet-wrap" class="sheet-wrap" hidden>
-    <div class="sheet-backdrop" id="sheet-backdrop"></div>
-    <div class="sheet" id="category-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
-      <div class="sheet-grabber" aria-hidden="true"></div>
-      <div class="sheet-header">
-        <div>
-          <h2 class="sheet-title" id="sheet-title">الصدر</h2>
-          <p class="sheet-subtitle" id="sheet-subtitle"></p>
-        </div>
-        <button type="button" class="icon-btn sheet-close-btn" id="sheet-close-btn" aria-label="إغلاق">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
-        </button>
-      </div>
-      <div class="sheet-filters" id="sheet-filters" role="tablist" aria-label="فلتر المعدات"></div>
-      <div class="sheet-list" id="sheet-list" aria-live="polite"></div>
-      <div class="sheet-state" id="sheet-state" hidden></div>
-      <button type="button" class="btn btn-secondary btn-block sheet-more-btn" id="sheet-more-btn" hidden>حمّل المزيد</button>
-    </div>
-  </div>
-
-  <!-- Non-blocking Toast Region -->
+  <!-- Toast Notifications -->
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-<!-- auto-deploy check -->
 </body>
 </html>

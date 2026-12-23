@@ -78,7 +78,7 @@ function applyTheme(theme) {
   const safe = theme === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', safe);
   if (dom.metaThemeColor) {
-    dom.metaThemeColor.setAttribute('content', safe === 'dark' ? '#111110' : '#F3F2EE');
+    dom.metaThemeColor.setAttribute('content', safe === 'dark' ? '#0B0B0F' : '#F5F2EA');
   }
   if (dom.themeToggleIcon) {
     clearNode(dom.themeToggleIcon);
@@ -190,9 +190,28 @@ function navigate(viewName, options = {}) {
     else btn.removeAttribute('aria-current');
   });
 
+  syncNavCapsule(viewName);
   syncMiniWorkoutBar();
   renderActiveView();
   window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function syncNavCapsule(viewName) {
+  const nav = document.getElementById('mobile-nav');
+  if (!nav) return;
+  let capsule = nav.querySelector('.mobile-nav-capsule');
+  if (!capsule) {
+    capsule = document.createElement('span');
+    capsule.className = 'mobile-nav-capsule';
+    capsule.setAttribute('aria-hidden', 'true');
+    nav.prepend(capsule);
+  }
+  const active = nav.querySelector(`[data-view="${viewName}"]`) || nav.querySelector('[data-view="today"]');
+  if (!active) return;
+  requestAnimationFrame(() => {
+    capsule.style.width = `${active.offsetWidth}px`;
+    capsule.style.transform = `translateX(${active.offsetLeft - 6}px)`;
+  });
 }
 
 function startWorkout(dayId) {
@@ -215,6 +234,7 @@ function init() {
     store,
     navigate,
     startWorkout,
+    openExerciseModal: (ex, opts) => exerciseModal.open(ex, opts),
     applyTemplateQuick: (templateId) => {
       navigate('planner', { plannerTab: 'templates' });
       plannerView.requestApplyTemplate(templateId);

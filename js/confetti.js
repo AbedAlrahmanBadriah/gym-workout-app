@@ -2,7 +2,7 @@
 
 const COLORS = ['#FF5722', '#FF8A50', '#16A36E', '#32DF96', '#F59E0B', '#38BDF8', '#FAF8F5'];
 
-export function launchConfetti({ count = 52, durationMs = 1700 } = {}) {
+export function launchConfetti({ count = 52, durationMs = 1700, originX = null, originY = null, palette = null } = {}) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -18,21 +18,22 @@ export function launchConfetti({ count = 52, durationMs = 1700 } = {}) {
     return;
   }
 
-  const originX = canvas.width * 0.5;
-  const originY = canvas.height * 0.36;
+  const ox = originX ?? canvas.width * 0.5;
+  const oy = originY ?? canvas.height * 0.36;
+  const colors = palette && palette.length ? palette : COLORS;
 
   const particles = Array.from({ length: count }, () => {
     const angle = Math.random() * Math.PI * 2;
     const speed = 3.5 + Math.random() * 8.5;
     return {
-      x: originX + (Math.random() - 0.5) * 80,
-      y: originY + (Math.random() - 0.5) * 40,
+      x: ox + (Math.random() - 0.5) * 80,
+      y: oy + (Math.random() - 0.5) * 40,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - 4.5,
       size: 5 + Math.random() * 6,
       rotation: Math.random() * Math.PI * 2,
       vRot: (Math.random() - 0.5) * 0.25,
-      color: COLORS[Math.floor(Math.random() * COLORS.length)]
+      color: colors[Math.floor(Math.random() * colors.length)]
     };
   });
 

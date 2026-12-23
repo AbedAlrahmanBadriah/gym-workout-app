@@ -1,62 +1,16 @@
-// Muscle Map — interactive front/back SVG body (2026-12-23 redesign).
-// Muscle states: 'ready' (today's plan, glowing orange), 'recovering'
-// (trained <48h ago, muted), 'rested' (long rested / never, darkest),
-// 'week' (planned this week, neutral). Tapping a muscle opens its exercises.
+// Muscle Map — ready-made body polygons from react-body-highlighter
+// (https://github.com/giavinh79/react-body-highlighter, MIT License,
+// Copyright (c) 2020 GV79; polygons leveraged upstream from
+// react-native-body-highlighter, MIT). Bundled locally, not hotlinked.
+// viewBox 0 0 1000 2000 (posterior extended to 2210 for soleus).
+// Muscle states: ready (today, orange), recovering (<48h, muted),
+// rested (>5d/never, darkest), week (planned, neutral).
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-
-// Front view zones, mapped to the 6 curated muscle groups. viewBox 0 0 160 268.
-const FRONT_ZONES = [
-  { groupId: 'shoulders', paths: [
-    'M38 58 C36 46 46 40 56 42 L57 58 C50 62 42 62 38 58 Z',
-    'M122 58 C124 46 114 40 104 42 L103 58 C110 62 118 62 122 58 Z'] },
-  { groupId: 'chest', paths: [
-    'M58 44 L79 47 L79 72 C70 76 61 74 57 68 Z',
-    'M102 44 L81 47 L81 72 C90 76 99 74 103 68 Z'] },
-  { groupId: 'back', paths: [
-    'M54 62 L57 70 L58 96 L50 92 C48 80 50 68 54 62 Z',
-    'M106 62 L103 70 L102 96 L110 92 C112 80 110 68 106 62 Z'] },
-  { groupId: 'arms', paths: [
-    'M37 62 C31 66 29 78 31 92 L35 118 C37 124 44 124 45 117 L46 88 C46 76 43 66 37 62 Z',
-    'M123 62 C129 66 131 78 129 92 L125 118 C123 124 116 124 115 117 L114 88 C114 76 117 66 123 62 Z',
-    'M35 122 L45 122 L44 146 C43 151 37 151 36 146 Z',
-    'M125 122 L115 122 L116 146 C117 151 123 151 124 146 Z'] },
-  { groupId: 'abs', paths: [
-    'M60 76 L100 76 L98 112 C90 117 70 117 62 112 Z'] },
-  { groupId: 'legs', paths: [
-    'M57 120 L78 121 L76 172 C70 177 60 176 56 170 Z',
-    'M103 120 L82 121 L84 172 C90 177 100 176 104 170 Z',
-    'M57 178 L75 178 L73 226 C68 231 59 230 56 224 Z',
-    'M103 178 L85 178 L87 226 C92 231 101 230 104 224 Z',
-    'M55 232 L74 232 L75 244 L52 244 Z',
-    'M105 232 L86 232 L85 244 L108 244 Z'] }
-];
-
-// Back view zones: traps/lats (back), rear delts, triceps, glutes/hamstrings/calves (legs).
-const BACK_ZONES = [
-  { groupId: 'shoulders', paths: [
-    'M38 58 C36 46 46 40 56 42 L57 58 C50 62 42 62 38 58 Z',
-    'M122 58 C124 46 114 40 104 42 L103 58 C110 62 118 62 122 58 Z'] },
-  { groupId: 'back', paths: [
-    'M58 42 L102 42 L100 66 C92 84 86 96 80 104 C74 96 68 84 60 66 Z',
-    'M62 106 L98 106 L97 120 L63 120 Z'] },
-  { groupId: 'chest', paths: [] },
-  { groupId: 'arms', paths: [
-    'M37 62 C31 66 29 78 31 92 L35 118 C37 124 44 124 45 117 L46 88 C46 76 43 66 37 62 Z',
-    'M123 62 C129 66 131 78 129 92 L125 118 C123 124 116 124 115 117 L114 88 C114 76 117 66 123 62 Z',
-    'M35 122 L45 122 L44 146 C43 151 37 151 36 146 Z',
-    'M125 122 L115 122 L116 146 C117 151 123 151 124 146 Z'] },
-  { groupId: 'abs', paths: [] },
-  { groupId: 'legs', paths: [
-    'M56 122 L78 122 L77 146 C69 151 59 149 55 142 Z',
-    'M104 122 L82 122 L83 146 C91 151 101 149 105 142 Z',
-    'M57 150 L76 150 L75 196 C69 201 60 200 56 194 Z',
-    'M103 150 L84 150 L85 196 C91 201 100 200 104 194 Z',
-    'M57 202 L74 202 L73 232 C68 236 59 235 56 230 Z',
-    'M103 202 L86 202 L87 232 C92 236 101 235 104 230 Z',
-    'M55 238 L74 238 L75 248 L52 248 Z',
-    'M105 238 L86 238 L85 248 L108 248 Z'] }
-];
+const FRONT_BASE = ["555 237 506 335 506 392 616 400 706 449 694 367 633 351 584 306", "290 449 302 371 363 351 412 302 445 245 490 339 486 392 380 396", "424 29 400 118 420 196 461 233 498 253 547 224 576 192 592 102 571 24 498 0", "339 1400 347 1433 355 1473 363 1510 351 1567 298 1567 273 1527 273 1473 302 1441", "657 1400 722 1478 722 1522 698 1571 649 1567 629 1510"];
+const BACK_BASE = ["506 0 460 9 409 55 404 128 451 200 557 200 591 136 596 47 557 13", "345 1532 311 1591 336 1664 374 1626", "664 1536 630 1630 668 1664 694 1591"];
+const FRONT_ZONES = {"chest": ["518 416 510 551 580 580 678 555 706 473 620 416", "298 465 314 555 408 580 482 551 478 420 376 420"], "abs": ["686 633 673 571 588 596 600 641 604 833 657 788 665 698", "339 784 331 718 310 633 322 571 408 592 392 633 392 837", "563 592 580 641 584 780 584 927 563 984 551 1041 514 1078 510 845 506 673 510 571", "437 588 486 571 490 673 486 845 482 1073 445 1037 408 914 408 784 412 645"], "arms": ["167 682 180 714 229 661 290 539 278 494 204 559", "714 494 702 547 763 661 816 718 829 690 788 555", "694 555 694 616 759 727 776 702 755 673", "224 694 298 555 298 608 229 731", "61 886 102 751 147 702 163 743 192 735 45 976 0 1000", "845 698 833 735 800 731 951 984 1000 1004 935 894 898 763", "776 722 776 776 804 841 853 898 922 1012 947 996", "69 1012 135 906 188 841 216 771 212 718 49 988"], "shoulders": ["784 531 796 478 792 412 759 380 710 363 722 429 714 473", "282 473 212 531 200 478 204 408 245 371 286 371 269 433"], "legs": ["527 1102 543 1249 600 1102 620 1000 649 943 600 927 567 1045", "478 1106 449 1253 420 1159 404 1131 396 1073 380 1024 347 939 396 922 416 992 437 1053", "347 988 371 1082 371 1278 343 1371 310 1327 294 1200 282 1114 294 1008 322 947", "633 1057 645 1000 669 947 702 1012 710 1118 682 1331 653 1376 624 1286 620 1114", "388 1294 384 1122 412 1184 445 1294 429 1351 400 1461 363 1465 355 1400", "596 1457 555 1290 608 1139 612 1302 641 1396 629 1465", "327 1384 265 1457 257 1367 257 1273 269 1143 294 1335", "718 1131 739 1241 739 1404 727 1457 665 1384 702 1335", "714 1604 735 1535 767 1612 796 1678 784 1878 796 1955 747 1955", "249 1947 278 1649 282 1604 261 1543 249 1576 224 1616 208 1678 220 1882 208 1955", "727 1951 698 1592 653 1584 641 1624 641 1653 657 1771", "355 1584 359 1624 359 1669 351 1722 351 1767 322 1820 306 1873 269 1947 273 1878 282 1804 286 1755 290 1698 298 1641 302 1588"]};
+const BACK_ZONES = {"back": ["447 217 477 217 472 383 477 647 383 532 353 409 311 366 391 332 438 272", "523 217 557 217 566 272 609 328 689 366 647 404 617 532 523 647 532 383", "311 387 281 489 285 553 340 753 472 711 472 664 366 540 336 413", "689 387 719 494 715 562 660 753 528 711 528 664 634 545 664 417", "477 728 345 770 353 834 494 1021 468 830", "523 728 655 770 647 834 506 1021 532 838"], "shoulders": ["294 370 230 391 174 443 183 536 243 494 272 464", "711 370 783 396 826 447 817 536 749 489 723 451"], "arms": ["268 498 179 557 145 723 166 817 217 638 268 557", "736 502 821 557 860 732 834 821 779 630 732 557", "268 583 268 685 230 753 191 774 226 655", "728 583 770 647 804 774 766 753 728 689", "864 757 911 834 932 940 1000 1064 962 1043 881 894 843 838", "136 757 89 838 68 936 0 1064 38 1043 123 885 157 830", "813 796 774 779 791 847 911 1038 932 1089 945 1047", "187 796 221 779 209 843 94 1030 68 1085 51 1047"], "legs": ["447 996 302 1085 298 1187 315 1260 472 1213 494 1149", "553 991 511 1145 523 1209 681 1260 698 1191 694 1085", "481 1230 447 1230 413 1255 451 1443 485 1357 489 1294", "519 1226 557 1234 591 1260 549 1443 519 1362 511 1294", "289 1221 311 1294 366 1260 353 1353 345 1502 294 1583 289 1468 277 1413 272 1315", "715 1217 694 1289 638 1260 655 1366 664 1502 711 1583 715 1477 728 1421 736 1319", "387 1255 443 1460 404 1668 362 1528 370 1353", "617 1255 634 1362 643 1532 600 1668 562 1464", "294 1604 285 1672 247 1796 238 1928 255 1970 285 1932 298 1800 319 1711 319 1668", "374 1651 353 1677 332 1719 311 1804 302 1919 340 2000 387 1906 391 1689", "630 1651 613 1685 617 1906 664 1996 706 1919 689 1796 668 1702", "706 1604 723 1685 757 1791 766 1928 745 1966 723 1936 706 1796 681 1681", "285 1957 302 1957 336 2017 306 2200 285 2136 268 1983", "698 1957 719 1957 736 1983 719 2132 702 2196 672 2021"]};
 
 function stateClass(state) {
   if (state === 'ready') return ' is-ready';
@@ -66,101 +20,71 @@ function stateClass(state) {
   return '';
 }
 
-function buildSvg(zones, { states, labels, stateLabels, onSelectGroup }) {
+function buildSvg(zones, base, viewBox, { states, labels, stateLabels, onSelectGroup }) {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 160 268');
+  svg.setAttribute('viewBox', viewBox);
   svg.setAttribute('class', 'bodymap-svg');
   svg.setAttribute('role', 'group');
-
-  const head = document.createElementNS(SVG_NS, 'circle');
-  head.setAttribute('cx', '80');
-  head.setAttribute('cy', '20');
-  head.setAttribute('r', '14');
-  head.setAttribute('class', 'body-silhouette');
-  svg.appendChild(head);
-
-  const neck = document.createElementNS(SVG_NS, 'rect');
-  neck.setAttribute('x', '73');
-  neck.setAttribute('y', '33');
-  neck.setAttribute('width', '14');
-  neck.setAttribute('height', '10');
-  neck.setAttribute('rx', '4');
-  neck.setAttribute('class', 'body-silhouette');
-  svg.appendChild(neck);
-
-  for (const zone of zones) {
-    if (!zone.paths.length) continue;
-    const state = states[zone.groupId] || 'rested';
+  for (const points of base) {
+    const p = document.createElementNS(SVG_NS, 'polygon');
+    p.setAttribute('points', points);
+    p.setAttribute('class', 'body-silhouette');
+    svg.appendChild(p);
+  }
+  for (const [groupId, polys] of Object.entries(zones)) {
+    const state = states[groupId] || 'rested';
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('class', 'body-zone-group');
     g.setAttribute('role', 'button');
     g.setAttribute('tabindex', '0');
-    const label = labels[zone.groupId] || zone.groupId;
+    g.setAttribute('data-muscle-group', groupId);
+    const label = labels[groupId] || groupId;
     const stateLabel = stateLabels[state] || '';
     g.setAttribute('aria-label', stateLabel ? `${label} — ${stateLabel}` : label);
-
     const title = document.createElementNS(SVG_NS, 'title');
     title.textContent = g.getAttribute('aria-label');
     g.appendChild(title);
-
-    for (const d of zone.paths) {
-      const path = document.createElementNS(SVG_NS, 'path');
-      path.setAttribute('d', d);
-      path.setAttribute('class', `body-zone${stateClass(state)}`);
-      path.setAttribute('data-zone', zone.groupId);
-      g.appendChild(path);
+    for (const points of polys) {
+      const p = document.createElementNS(SVG_NS, 'polygon');
+      p.setAttribute('points', points);
+      p.setAttribute('class', `body-zone${stateClass(state)}`);
+      p.setAttribute('data-zone', groupId);
+      g.appendChild(p);
     }
-
     if (typeof onSelectGroup === 'function') {
-      g.addEventListener('click', () => onSelectGroup(zone.groupId));
+      g.addEventListener('click', () => onSelectGroup(groupId));
       g.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onSelectGroup(zone.groupId);
+          onSelectGroup(groupId);
         }
       });
     }
     svg.appendChild(g);
   }
-
   return svg;
 }
 
 export function buildInteractiveBodyMap({
-  states = {},
-  focusGroups = new Set(),
-  weekGroups = new Set(),
-  labels = {},
-  stateLabels = {},
-  frontLabel = 'Front',
-  backLabel = 'Back',
-  onSelectGroup
+  states = {}, focusGroups = new Set(), weekGroups = new Set(),
+  labels = {}, stateLabels = {}, frontLabel = 'Front', backLabel = 'Back', onSelectGroup
 } = {}) {
-  // Backward compatibility with the previous focus/week API.
   const resolved = { ...states };
   for (const id of weekGroups) if (!resolved[id]) resolved[id] = 'week';
   for (const id of focusGroups) resolved[id] = 'ready';
-
   const wrap = document.createElement('div');
   wrap.className = 'bodymap-wrap';
-
   const stage = document.createElement('div');
   stage.className = 'bodymap-svg-stage';
-
   let view = 'front';
   const renderSvg = () => {
-    stage.replaceChildren(buildSvg(view === 'front' ? FRONT_ZONES : BACK_ZONES, {
-      states: resolved,
-      labels,
-      stateLabels,
-      onSelectGroup
-    }));
+    stage.replaceChildren(view === 'front'
+      ? buildSvg(FRONT_ZONES, FRONT_BASE, '0 0 1000 2000', { states: resolved, labels, stateLabels, onSelectGroup })
+      : buildSvg(BACK_ZONES, BACK_BASE, '0 0 1000 2210', { states: resolved, labels, stateLabels, onSelectGroup }));
   };
-
   const toggle = document.createElement('div');
   toggle.className = 'bodymap-toggle';
   toggle.setAttribute('role', 'tablist');
-
   const makeBtn = (id, text) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -180,10 +104,8 @@ export function buildInteractiveBodyMap({
     });
     return btn;
   };
-
   toggle.appendChild(makeBtn('front', frontLabel));
   toggle.appendChild(makeBtn('back', backLabel));
-
   renderSvg();
   wrap.appendChild(stage);
   wrap.appendChild(toggle);
